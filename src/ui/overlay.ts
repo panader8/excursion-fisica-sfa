@@ -312,9 +312,13 @@ class OverlayManager {
       const isLast = !room.nextRoom;
       bd.innerHTML = `
         <div class="modal-card complete">
-          <div class="modal-kicker">✓ ${room.shortTitle} completada</div>
+          <div class="modal-kicker">✓ ${room.shortTitle} completada · ${room.title}</div>
           <h2>${room.lawTitle}</h2>
           <p class="modal-body">${room.lawText}</p>
+          <div class="modal-takeaway">
+            <span class="takeaway-tag">IDEA CLAVE</span>
+            <p>${room.lawTakeaway}</p>
+          </div>
           <div class="modal-actions">
             <button class="hud-btn" id="cc-retry" type="button">↻ Repetir</button>
             ${

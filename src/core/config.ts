@@ -33,6 +33,7 @@ export interface RoomMeta {
   bookletHint: string;
   lawTitle: string;
   lawText: string;
+  lawTakeaway: string;
   nextRoom?: RoomId;
 }
 
@@ -56,9 +57,11 @@ export const UNIT1_ROOMS: RoomMeta[] = [
     bookletSection: 'Unidad 1 · Densidad y Factores de conversión',
     bookletHint:
       'Repasá cómo convertir g/cm³ ↔ kg/m³ (1 g/cm³ = 1000 kg/m³) y compará cada caja con la densidad del agua dulce.',
-    lawTitle: 'Densidad (ρ = m / V)',
+    lawTitle: 'No importa solo el número: ¡mirá la unidad!',
     lawText:
-      '800 kg/m³ = 0,8 g/cm³ < 1,0 g/cm³ (flota como balsa); 1,2 g/cm³ y 2700 kg/m³ superan al agua y se hunden.',
+      'Aunque todas las cajas parecían iguales, la que decía 800 no era la más densa: estaba medida en otra unidad y en realidad era más liviana que el agua del Paraná, por eso flotó y te sirvió de balsa.',
+    lawTakeaway:
+      'Para comparar dos materiales en Física, primero hay que pasarlos a la misma unidad. Un número grande puede engañar si no leés lo que dice al lado.',
     nextRoom: '1.2'
   },
   {
@@ -72,9 +75,11 @@ export const UNIT1_ROOMS: RoomMeta[] = [
     bookletSection: 'Unidad 1 · Prefijos del SI y Vectores colineales',
     bookletHint:
       'Repasá el prefijo kilo- (k = ×1000) y la suma/resta de fuerzas en la misma recta: igual sentido se suman, opuestos se restan.',
-    lawTitle: 'Fuerzas colineales y prefijo kilo-',
+    lawTitle: 'En una fuerza importa cuánto tirás… y hacia dónde',
     lawText:
-      '0,18 kN = 180 N. Frente a ← 200 N: 120 + 80 = 200 N (equilibrio, FR = 0 N) y 120 + 180 − 200 = 100 N →.',
+      'Cuando dos fuerzas tiran para el mismo lado se ayudan; cuando tiran en sentidos opuestos compiten y se compensan. Por eso pudiste frenar el carro en equilibrio y después moverlo con la fuerza justa.',
+    lawTakeaway:
+      'Ojo con los prefijos como “kilo” (kN): esconden un ×1000 adentro. Una fuerza que parece chiquita escrita en kilonewtons puede ser la más grande de todas.',
     nextRoom: '1.3'
   },
   {
@@ -88,9 +93,11 @@ export const UNIT1_ROOMS: RoomMeta[] = [
     bookletSection: 'Unidad 1 · Masa y peso (Tierra vs. Luna)',
     bookletHint:
       'Repasá la figura de Masa vs. Peso (1 kg = 1000 g): la masa no cambia en la Luna, pero el peso en N baja a 1/6.',
-    lawTitle: 'Masa (kg) vs. Peso (N)',
+    lawTitle: 'Tu masa viaja con vos; tu peso depende del lugar',
     lawText:
-      'La masa es constante (50.000 g = 50 kg en la balanza). En la Luna el peso baja a 1/6: 50 kg × 1,6 m/s² = 80 N.'
+      'Aunque en la Luna todo se sienta más liviano y saltes más alto, tu cuerpo y las cajas siguen teniendo la misma cantidad de materia: por eso la balanza siguió equilibrada con las cajas de 50 kg (y 50.000 g). Lo que cayó muchísimo fue la fuerza con la que la Luna tira hacia abajo.',
+    lawTakeaway:
+      'Masa y peso no son lo mismo: la masa no cambia nunca, pero el peso sí cambia según la gravedad del planeta o satélite donde estés.'
   }
 ];
 

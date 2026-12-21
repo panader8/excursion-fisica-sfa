@@ -591,7 +591,63 @@ body {
 }
 
 .modal-card.complete {
-  border-color: rgba(52, 211, 153, 0.7);
+  width: min(94vw, 680px);
+  max-height: min(90dvh, 520px);
+  padding: clamp(20px, 3.8vh, 32px) clamp(20px, 4vw, 36px);
+  gap: clamp(10px, 2vh, 16px);
+  border-width: 2px;
+  border-color: rgba(52, 211, 153, 0.78);
+  background: linear-gradient(180deg, #10203a 0%, #0d172a 100%);
+  overflow-y: auto;
+}
+
+.modal-card.complete .modal-kicker {
+  font-size: clamp(11px, 1.5vw, 13px);
+  color: var(--mint);
+}
+
+.modal-card.complete h2 {
+  font-size: clamp(20px, 3.2vw, 28px);
+  line-height: 1.2;
+  color: #f8fbff;
+}
+
+.modal-card.complete .modal-body {
+  font-size: clamp(14px, 2vw, 17px);
+  line-height: 1.5;
+  color: #dce9ff;
+}
+
+.modal-takeaway {
+  padding: clamp(10px, 1.8vh, 14px) clamp(12px, 2vw, 16px);
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border-left: 4px solid var(--mint);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.takeaway-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--mint);
+}
+
+.modal-takeaway p {
+  margin: 0;
+  font-size: clamp(13px, 1.8vw, 15.5px);
+  line-height: 1.42;
+  color: #ecfdf5;
+  font-weight: 600;
+}
+
+.modal-card.complete .hud-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
 }
 
 .modal-kicker {
