@@ -238,20 +238,198 @@ export function generateProceduralTextures(scene: Phaser.Scene): void {
     ctx.fillRect(4, 4, 11, 3);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(5, 5, 9, 1);
-    // Reel drum
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(1, 11, 9, 8);
     ctx.fillStyle = '#0284c7';
     ctx.fillRect(2, 12, 7, 6);
     ctx.fillStyle = '#7dd3fc';
     ctx.fillRect(3, 13, 3, 2);
-    // Hook
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(14, 7, 1, 7);
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(13, 14, 3, 2);
     ctx.fillRect(15, 16, 2, 2);
   });
+
+  // Industrial Exit Gate Archway Frame (24x54) — proper housing so door slides into header!
+  createPixelCanvas(scene, 'exit_gate_frame', 24, 54, (ctx) => {
+    // Top shutter housing box
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 24, 12);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(1, 1, 22, 10);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(2, 1, 20, 2);
+    // Yellow/dark industrial safety hazard chevrons on header
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(2, 8, 4, 2);
+    ctx.fillRect(10, 8, 4, 2);
+    ctx.fillRect(18, 8, 4, 2);
+    // Side vertical steel guide rails
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1, 12, 4, 42);
+    ctx.fillRect(19, 12, 4, 42);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(2, 12, 2, 41);
+    ctx.fillRect(20, 12, 2, 41);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(2, 12, 1, 41);
+    // Foot base plates
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 51, 6, 3);
+    ctx.fillRect(18, 51, 6, 3);
+  });
+
+  // Ribbed Rolling Shutter Door (14x42) — sits cleanly inside exit_gate_frame!
+  createPixelCanvas(scene, 'exit_gate_door', 14, 42, (ctx) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 14, 42);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(1, 1, 12, 40);
+    // Horizontal corrugated shutter slats
+    for (let y = 3; y < 40; y += 5) {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(2, y, 10, 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(2, y + 2, 10, 1);
+    }
+    // Center lock plate
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(5, 19, 4, 5);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(6, 20, 2, 3);
+  });
+
+  // Mechanical Pressure Plate Switch (44x10) — off & pressed states
+  const drawSwitch = (ctx: CanvasRenderingContext2D, active: boolean) => {
+    // Steel base housing with bolts
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 5, 44, 5);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(1, 6, 42, 3);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(2, 6, 2, 2);
+    ctx.fillRect(40, 6, 2, 2);
+    // Dual visible compression springs when unpressed
+    if (!active) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(9, 4, 2, 2);
+      ctx.fillRect(33, 4, 2, 2);
+    }
+    // Plunger pad
+    const py = active ? 3 : 0;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(4, py, 36, 5);
+    ctx.fillStyle = active ? '#10b981' : '#ef4444';
+    ctx.fillRect(5, py + 1, 34, 3);
+    ctx.fillStyle = active ? '#a7f3d0' : '#fca5a5';
+    ctx.fillRect(6, py + 1, 32, 1);
+  };
+  createPixelCanvas(scene, 'switch_off', 44, 10, (c) => drawSwitch(c, false));
+  createPixelCanvas(scene, 'switch_on', 44, 10, (c) => drawSwitch(c, true));
+
+  // Industrial Electric Winch Motor (38x30) — Room 1.2 Left Motor (← 200 N)
+  createPixelCanvas(scene, 'winch_motor', 38, 30, (ctx) => {
+    // Heavy bolted base plate
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1, 24, 34, 6);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(2, 25, 32, 4);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(4, 26, 2, 2);
+    ctx.fillRect(30, 26, 2, 2);
+    // Ribbed motor body with cooling fins
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(2, 5, 24, 20);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(3, 6, 22, 18);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(4, 6, 20, 2);
+    for (let y = 9; y <= 21; y += 3) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(5, y, 16, 1);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(5, y + 1, 16, 1);
+    }
+    // Top red power/tension indicator module
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(7, 1, 14, 5);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(8, 2, 12, 3);
+    ctx.fillStyle = '#fecaca';
+    ctx.fillRect(9, 2, 5, 1);
+    // Cable drum & pulley wheel on right side
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(25, 8, 12, 16);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(26, 9, 10, 14);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(28, 11, 6, 10);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(30, 14, 2, 4); // axle hub
+  });
+
+  // Wheeled Rail Carriage (52x18) — Room 1.2 Moving Platform
+  createPixelCanvas(scene, 'rail_carriage', 52, 18, (ctx) => {
+    // Non-slip cyan rideable top deck
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 52, 6);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(1, 1, 50, 4);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(2, 1, 48, 1);
+    // Steel trolley chassis with rivets
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(3, 5, 46, 9);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(4, 6, 44, 7);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(5, 7, 42, 1);
+    ctx.fillStyle = '#cbd5e1';
+    for (const rx of [7, 25, 43]) {
+      ctx.fillRect(rx, 9, 2, 2);
+    }
+    // Two flanged rail wheels sitting on track
+    for (const wx of [12, 40]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx - 4, 12, 8, 6);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(wx - 3, 13, 6, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(wx - 1, 14, 2, 2);
+    }
+  });
+
+  // Force Impact Sensor Bumper (18x34) — Room 1.2 Phase 2 Target (100 N →)
+  const drawForceSensor = (ctx: CanvasRenderingContext2D, state: 'idle' | 'ok' | 'warn') => {
+    // Rubberized spring-loaded bumper pad on left side facing carriage
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 7, 5, 20);
+    ctx.fillStyle = state === 'ok' ? '#10b981' : state === 'warn' ? '#ef4444' : '#f59e0b';
+    ctx.fillRect(1, 8, 3, 18);
+    // Spring shafts
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(5, 11, 2, 2);
+    ctx.fillRect(5, 21, 2, 2);
+    // Steel sensor housing
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(6, 2, 12, 30);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(7, 3, 10, 28);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(8, 3, 8, 2);
+    // LED status meter window
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(9, 8, 6, 18);
+    const ledCol = state === 'ok' ? '#34d399' : state === 'warn' ? '#fb7185' : '#475569';
+    ctx.fillStyle = ledCol;
+    ctx.fillRect(10, 10, 4, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(11, 11, 2, 3);
+  };
+  createPixelCanvas(scene, 'sensor_idle', 18, 34, (c) => drawForceSensor(c, 'idle'));
+  createPixelCanvas(scene, 'sensor_ok', 18, 34, (c) => drawForceSensor(c, 'ok'));
+  createPixelCanvas(scene, 'sensor_warn', 18, 34, (c) => drawForceSensor(c, 'warn'));
 
   // Modern Rosario Línea K Electric Trolleybus — Movi Rosario (UNR/Inventu reconverted low-floor fleet, 108x52)
   // Signature celeste Movi livery + continuous dark panoramic glass + roof A/C pod + dual angled trolley poles (lanzas)

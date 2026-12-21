@@ -40,7 +40,7 @@ export class Room13MoonScene extends BaseRoomScene {
   private balanceLight!: DynamicLightHandle;
   private dynoLight!: DynamicLightHandle;
 
-  private gateRect!: Phaser.GameObjects.Rectangle;
+  private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
   private gateLight!: DynamicLightHandle;
   private gateOpen = false;
@@ -83,6 +83,18 @@ export class Room13MoonScene extends BaseRoomScene {
     this.addSolidPlatform(0, FLOOR_Y, WORLD_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y, 0x7e8da6, 0xcbd5e1, 0xf8fafc, false);
     this.addSolidPlatform(LEDGE_X - 40, LEDGE_Y, 80, 9, 0x8c9bb3, 0xe2e8f0, 0xffffff, true);
 
+    // Lunar regolith pebbles & shaded craters carved into the ground
+    const floorDec = this.add.graphics().setDepth(10);
+    for (const cx of [44, 122, 198, 294, 412, 486]) {
+      floorDec.fillStyle(0x94a3b8, 0.55).fillEllipse(cx, FLOOR_Y + 13, 28, 8);
+      floorDec.fillStyle(0x64748b, 0.85).fillEllipse(cx, FLOOR_Y + 12, 26, 7);
+      floorDec.fillStyle(0x475569, 0.72).fillEllipse(cx, FLOOR_Y + 13, 18, 4);
+    }
+    floorDec.fillStyle(0xe2e8f0, 0.65);
+    for (const rx of [28, 86, 174, 268, 336, 434]) {
+      floorDec.fillRect(rx, FLOOR_Y - 2, 3, 2);
+    }
+
     // Balance stand (Masa — invariant 50 kg counterweight)
     this.add.rectangle(BALANCE_X, BALANCE_Y + 17, 6, 34, 0xcbd5e1).setDepth(10).setStrokeStyle(1, 0x0f172a);
     this.add.rectangle(BALANCE_X, FLOOR_Y - 3, 42, 6, 0x64748b).setDepth(10);
@@ -102,20 +114,38 @@ export class Room13MoonScene extends BaseRoomScene {
       .setInteractive({ useHandCursor: true });
     balZone.on('pointerdown', () => this.interactBalance());
 
-    // Spring dynamometer (Peso — target 80 N in Moon gravity)
-    this.add.rectangle(DYNO_X, DYNO_TOP_Y - 5, 52, 7, 0x94a3b8).setDepth(10).setStrokeStyle(1, 0x0f172a);
+    // Grounded Laboratory Spring Dynamometer Gantry (post bolted to lunar floor + graduated ruler!)
+    const gantry = this.add.graphics().setDepth(10);
+    // Vertical steel gantry column bolted to floor on left side of dynamometer
+    gantry.fillStyle(0x0f172a, 1).fillRect(DYNO_X - 28, DYNO_TOP_Y - 8, 6, FLOOR_Y - (DYNO_TOP_Y - 8));
+    gantry.fillStyle(0x94a3b8, 1).fillRect(DYNO_X - 27, DYNO_TOP_Y - 7, 4, FLOOR_Y - (DYNO_TOP_Y - 7));
+    gantry.fillStyle(0xe2e8f0, 1).fillRect(DYNO_X - 27, DYNO_TOP_Y - 7, 1, FLOOR_Y - (DYNO_TOP_Y - 7));
+    // Foot base plate on lunar floor
+    gantry.fillStyle(0x475569, 1).fillRect(DYNO_X - 33, FLOOR_Y - 4, 16, 4);
+    // Overhead crossbar arm
+    gantry.fillStyle(0x0f172a, 1).fillRect(DYNO_X - 28, DYNO_TOP_Y - 8, 52, 7);
+    gantry.fillStyle(0xcbd5e1, 1).fillRect(DYNO_X - 27, DYNO_TOP_Y - 7, 50, 5);
+    gantry.fillStyle(0xf8fafc, 1).fillRect(DYNO_X - 26, DYNO_TOP_Y - 7, 48, 1);
+    // Graduated vertical scale ruler beside spring (0 -> 80 N ticks!)
+    gantry.fillStyle(0x1e293b, 0.92).fillRect(DYNO_X - 18, DYNO_TOP_Y + 12, 7, 54);
+    gantry.lineStyle(1, 0x94a3b8, 0.9);
+    for (let t = 0; t <= 4; t++) {
+      const ty = DYNO_TOP_Y + 18 + t * 11;
+      gantry.lineBetween(DYNO_X - 17, ty, DYNO_X - 12, ty);
+    }
+
     this.springGfx = this.add.graphics().setDepth(14);
     this.dynoLight = this.lighting.addLight({
       x: DYNO_X,
-      y: DYNO_TOP_Y + 30,
+      y: DYNO_TOP_Y + 36,
       color: 0xef4444,
       radius: 32,
       alpha: 0.34
     });
-    this.dynoLabel = this.addAnchoredLabel('Dinamómetro: 0 N / 80 N', DYNO_X, DYNO_TOP_Y - 19, 'accent');
+    this.dynoLabel = this.addAnchoredLabel('Dinamómetro: 0 N / 80 N', DYNO_X - 10, DYNO_TOP_Y - 19, 'accent');
 
     const dynoZone = this.add
-      .rectangle(DYNO_X, DYNO_TOP_Y + 38, 52, 68, 0x000000, 0)
+      .rectangle(DYNO_X, DYNO_TOP_Y + 42, 52, 72, 0x000000, 0)
       .setDepth(28)
       .setInteractive({ useHandCursor: true });
     dynoZone.on('pointerdown', () => this.interactDynamometer());
@@ -123,20 +153,23 @@ export class Room13MoonScene extends BaseRoomScene {
     // Lunar gravity reference badge
     this.addAnchoredLabel('La Luna · g = 1,6 m/s² (1/6 gTierra)', 114, 34, 'dim');
 
-    // Exit gate back to Excursion Bus
-    this.gateRect = this.add.rectangle(GATE_X, FLOOR_Y - 22, 12, 44, 0x334155).setDepth(14);
-    this.gateRect.setStrokeStyle(1, 0x0f172a);
-    this.physics.add.existing(this.gateRect, true);
-    this.gateBody = this.gateRect.body as Phaser.Physics.Arcade.StaticBody;
-    this.physics.add.collider(this.player.sprite, this.gateRect);
+    // Framed Exit Gate + Rosario "K" Lunar Bus Stop + Línea K waiting on the Moon!
+    this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
+    this.gateDoor = this.add.image(GATE_X, FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
+    this.physics.add.existing(this.gateDoor, true);
+    this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
+    this.physics.add.collider(this.player.sprite, this.gateDoor);
     this.gateLight = this.lighting.addLight({
       x: GATE_X,
-      y: FLOOR_Y - 46,
+      y: FLOOR_Y - 49,
       color: 0xef4444,
       radius: 28,
       alpha: 0.38
     });
-    this.addAnchoredLabel('COLECTIVO', 488, FLOOR_Y - 20, 'dim');
+
+    // Parked Línea K waiting past the lunar gate to take the student back to Rosario!
+    this.add.image(500, FLOOR_Y - 17, 'bus_k').setScale(0.68).setDepth(12);
+    this.addAnchoredLabel('COLECTIVO K', 488, FLOOR_Y - 44, 'dim');
 
     // BAND 4: 3 STRICTLY NEUTRAL IDENTICAL 24x24 MASS CRATES
     const defs: Array<{ id: '1' | '2' | '3'; label: string; massKg: number; x: number; y: number }> = [
@@ -171,37 +204,47 @@ export class Room13MoonScene extends BaseRoomScene {
   }
 
   private drawParallaxBackground(): void {
-    // BAND 1: Deep cool space sky + soft stars + vibrant Earth (scrollFactor 0.15)
+    // BAND 1: Seamless deep space sky (no harsh horizontal seam!) + crisp stars + vibrant Earth
     const sky = this.add.graphics().setDepth(1).setScrollFactor(0.15);
-    sky.fillStyle(0x101930, 1).fillRect(-20, 0, 420, 72);
-    sky.fillStyle(0x172340, 1).fillRect(-20, 72, 420, 56);
+    sky.fillStyle(0x0d152a, 1).fillRect(-20, 0, 440, 150);
 
-    for (let i = 0; i < 48; i++) {
-      sky.fillStyle(i % 5 === 0 ? 0xfef3c7 : 0xe2ecfa, Phaser.Math.FloatBetween(0.35, 0.9));
+    for (let i = 0; i < 64; i++) {
+      sky.fillStyle(i % 5 === 0 ? 0xfef3c7 : 0xe2ecfa, Phaser.Math.FloatBetween(0.3, 0.95));
       sky.fillRect(
-        Phaser.Math.Between(0, 380),
-        Phaser.Math.Between(4, 118),
+        Phaser.Math.Between(0, 390),
+        Phaser.Math.Between(4, 124),
         i % 7 === 0 ? 2 : 1,
         i % 7 === 0 ? 2 : 1
       );
     }
 
-    // Vibrant blue-and-green Earth
-    sky.fillStyle(0x2563eb, 1).fillCircle(268, 36, 17);
-    sky.fillStyle(0x38bdf8, 0.92).fillCircle(265, 33, 14);
-    sky.fillStyle(0x22c55e, 0.78);
-    sky.fillEllipse(263, 31, 11, 6);
-    sky.fillEllipse(272, 41, 8, 9);
-    sky.fillStyle(0xf0f9ff, 0.6);
-    sky.fillEllipse(260, 27, 12, 3);
+    // Vibrant blue-and-green Earth cleanly framed in upper-right sky (clear of all cables & labels!)
+    sky.fillStyle(0x2563eb, 1).fillCircle(286, 34, 16);
+    sky.fillStyle(0x38bdf8, 0.92).fillCircle(283, 31, 13);
+    sky.fillStyle(0x22c55e, 0.8);
+    sky.fillEllipse(281, 29, 10, 6);
+    sky.fillEllipse(290, 39, 7, 8);
+    sky.fillStyle(0xf0f9ff, 0.65);
+    sky.fillEllipse(279, 25, 11, 3);
 
-    // BAND 2: Muted desaturated lunar horizon hills (scrollFactor 0.45, no outlines)
-    const mid = this.add.graphics().setDepth(3).setScrollFactor(0.45);
-    mid.fillStyle(0x384763, 1).fillRect(-20, 118, 520, 34);
-    mid.fillStyle(0x475878, 1);
-    mid.fillEllipse(68, 126, 62, 14);
-    mid.fillEllipse(196, 130, 82, 16);
-    mid.fillEllipse(344, 124, 70, 14);
+    // BAND 2: Shaded lunar mountain ridges & rimmed distant craters (scrollFactor 0.42)
+    const mid = this.add.graphics().setDepth(3).setScrollFactor(0.42);
+    // Distant mountain silhouettes
+    mid.fillStyle(0x23304a, 1);
+    mid.fillTriangle(-10, 130, 52, 96, 120, 130);
+    mid.fillTriangle(96, 130, 178, 92, 260, 130);
+    mid.fillTriangle(230, 130, 314, 98, 400, 130);
+    mid.fillTriangle(360, 130, 440, 94, 520, 130);
+    // Midground lunar plains with rimmed craters
+    mid.fillStyle(0x34435e, 1).fillRect(-20, 122, 540, 28);
+    for (const [cx, cy, rw] of [
+      [68, 132, 34],
+      [196, 136, 46],
+      [344, 131, 38]
+    ]) {
+      mid.fillStyle(0x526482, 0.9).fillEllipse(cx, cy, rw, 9); // sunlit rim
+      mid.fillStyle(0x243147, 0.95).fillEllipse(cx, cy + 1, rw - 8, 5); // shaded crater basin
+    }
   }
 
   private handleCratePointer(crate: MassCrate): void {
@@ -402,33 +445,47 @@ export class Room13MoonScene extends BaseRoomScene {
     );
     this.balanceLabel.setVariant(balanceOk ? 'ok' : 'accent');
 
-    // Dynamometer physics with damped harmonic spring bounce!
+    // Dynamometer physics with always-visible resting spring coils + curved steel J-hook + damped bounce!
     const dynoWeightN = this.dynoCrate ? this.dynoCrate.massKg * PHYSICS.G_MOON_SI : 0;
-    const targetStretch = Math.min(40, dynoWeightN * 0.44);
+    const minRestLength = 16; // Always shows unmistakable spring coils even at 0 N!
+    const targetStretch = minRestLength + Math.min(34, dynoWeightN * 0.36);
     const springK = 140;
     const damping = 12;
     const accel = (targetStretch - this.dynoStretchCur) * springK - this.dynoStretchVel * damping;
     this.dynoStretchVel += accel * dt;
-    this.dynoStretchCur = Math.max(0, this.dynoStretchCur + this.dynoStretchVel * dt);
-    const hookY = DYNO_TOP_Y + 12 + this.dynoStretchCur;
+    this.dynoStretchCur = Math.max(minRestLength * 0.75, this.dynoStretchCur + this.dynoStretchVel * dt);
+    const springTopY = DYNO_TOP_Y + 8;
+    const hookY = springTopY + this.dynoStretchCur;
 
     this.springGfx.clear();
-    this.springGfx.fillStyle(0x334155, 1).fillRect(DYNO_X - 8, DYNO_TOP_Y, 16, 12);
-    this.springGfx.lineStyle(2, Math.abs(dynoWeightN - 80) < 0.5 ? 0x10b981 : 0xfbbf24, 1);
+    // Top cylinder housing
+    this.springGfx.fillStyle(0x0f172a, 1).fillRect(DYNO_X - 8, DYNO_TOP_Y - 2, 16, 11);
+    this.springGfx.fillStyle(0x475569, 1).fillRect(DYNO_X - 7, DYNO_TOP_Y - 1, 14, 9);
+    this.springGfx.fillStyle(0x94a3b8, 1).fillRect(DYNO_X - 6, DYNO_TOP_Y, 12, 2);
+    // Visible metallic zig-zag spring coils
+    const springColor = Math.abs(dynoWeightN - 80) < 0.5 ? 0x34d399 : 0xfbbf24;
+    this.springGfx.lineStyle(2, springColor, 1);
     const coils = 7;
     this.springGfx.beginPath();
-    this.springGfx.moveTo(DYNO_X, DYNO_TOP_Y + 10);
+    this.springGfx.moveTo(DYNO_X, springTopY);
     for (let i = 1; i <= coils; i++) {
-      const cy = DYNO_TOP_Y + 10 + ((hookY - (DYNO_TOP_Y + 10)) * i) / coils;
+      const cy = springTopY + ((hookY - springTopY) * i) / coils;
       const cx = DYNO_X + (i % 2 === 0 ? -5 : 5);
       this.springGfx.lineTo(i === coils ? DYNO_X : cx, cy);
     }
     this.springGfx.strokePath();
 
-    // Calibration target mark at 80 N
-    const markY = DYNO_TOP_Y + 12 + 80 * 0.44;
-    this.springGfx.lineStyle(1.5, 0x10b981, 0.95);
-    this.springGfx.lineBetween(DYNO_X - 22, markY, DYNO_X + 22, markY);
+    // Pointer needle extending left toward graduated ruler + curved steel J-hook at bottom
+    this.springGfx.fillStyle(springColor, 1).fillRect(DYNO_X - 11, hookY - 1, 11, 2);
+    this.springGfx.lineStyle(2, 0xe2e8f0, 1);
+    this.springGfx.lineBetween(DYNO_X, hookY, DYNO_X, hookY + 5);
+    this.springGfx.lineBetween(DYNO_X, hookY + 5, DYNO_X - 3, hookY + 7);
+    this.springGfx.lineBetween(DYNO_X - 3, hookY + 7, DYNO_X - 3, hookY + 4);
+
+    // Calibration target mark at 80 N (aligned cleanly with ruler & spring!)
+    const markY = springTopY + minRestLength + 80 * 0.36;
+    this.springGfx.lineStyle(2, 0x10b981, 0.95);
+    this.springGfx.lineBetween(DYNO_X - 20, markY, DYNO_X + 12, markY);
 
     const dynoOk = Math.abs(dynoWeightN - 80) < 0.5;
     if (dynoOk && !this.wasDynoOk) {
@@ -447,20 +504,21 @@ export class Room13MoonScene extends BaseRoomScene {
     );
     this.dynoLabel.setVariant(dynoOk ? 'ok' : dynoWeightN > 0 ? 'warn' : 'accent');
 
-    // Luminous causal cables from both instruments to the Colectivo exit gate
+    // Luminous causal cables routed cleanly along gantry & lunar floor (NEVER crossing the Earth!)
     this.drawCausalCable(
       [
         [BALANCE_X + 18, FLOOR_Y + 4],
-        [GATE_X - 4, FLOOR_Y + 4],
-        [GATE_X - 4, FLOOR_Y - 2]
+        [GATE_X - 6, FLOOR_Y + 4],
+        [GATE_X - 6, FLOOR_Y - 2]
       ],
       balanceOk
     );
     this.drawCausalCable(
       [
-        [DYNO_X + 24, DYNO_TOP_Y - 5],
-        [GATE_X, DYNO_TOP_Y - 5],
-        [GATE_X, FLOOR_Y - 44]
+        [DYNO_X - 25, DYNO_TOP_Y - 2],
+        [DYNO_X - 25, FLOOR_Y + 10],
+        [GATE_X + 4, FLOOR_Y + 10],
+        [GATE_X + 4, FLOOR_Y - 2]
       ],
       dynoOk
     );
@@ -512,7 +570,13 @@ export class Room13MoonScene extends BaseRoomScene {
 
     if (balanceOk && dynoOk && !this.gateOpen) {
       this.gateOpen = true;
-      this.tweens.add({ targets: this.gateRect, y: FLOOR_Y - 66, duration: 420, ease: 'Quad.easeOut' });
+      this.tweens.add({
+        targets: this.gateDoor,
+        scaleY: 0.12,
+        y: FLOOR_Y - 40,
+        duration: 420,
+        ease: 'Quad.easeOut'
+      });
       this.gateBody.enable = false;
       this.gateLight.setColor(0x10b981);
       sfx.switchClick();
@@ -524,7 +588,12 @@ export class Room13MoonScene extends BaseRoomScene {
       }
     } else if (!(balanceOk && dynoOk) && this.gateOpen) {
       this.gateOpen = false;
-      this.tweens.add({ targets: this.gateRect, y: FLOOR_Y - 22, duration: 300 });
+      this.tweens.add({
+        targets: this.gateDoor,
+        scaleY: 1,
+        y: FLOOR_Y - 21,
+        duration: 300
+      });
       this.gateBody.enable = true;
       this.gateLight.setColor(0xef4444);
     }

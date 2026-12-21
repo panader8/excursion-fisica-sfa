@@ -40,9 +40,9 @@ export class Room11DensityScene extends BaseRoomScene {
   private gateOpen = false;
   private pannedToGateOnce = false;
 
-  private switchRect!: Phaser.GameObjects.Rectangle;
+  private switchSprite!: Phaser.GameObjects.Image;
   private switchLight!: DynamicLightHandle;
-  private gateRect!: Phaser.GameObjects.Rectangle;
+  private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
   private gateLight!: DynamicLightHandle;
   private winchSprite!: Phaser.GameObjects.Image;
@@ -91,11 +91,41 @@ export class Room11DensityScene extends BaseRoomScene {
       0x7c93b0
     );
 
-    // Submerged pressure switch at canal floor
-    this.switchRect = this.add.rectangle(SWITCH_X, WATER_FLOOR_Y - 3, 44, 6, 0xef4444).setDepth(14);
+    // Pier concrete seams, timber pilings & iron mooring bollards (bitas) for rich waterfront readability
+    const pierDec = this.add.graphics().setDepth(10);
+    // Vertical stone/concrete seams & weathered horizontal water line on piers
+    pierDec.fillStyle(0x2d3a4e, 0.7);
+    for (let sx = 32; sx < WATER_LEFT; sx += 36) {
+      pierDec.fillRect(sx, DOCK_Y + 5, 1, VIRTUAL_HEIGHT - DOCK_Y - 5);
+    }
+    for (let sx = WATER_RIGHT + 28; sx < WORLD_WIDTH; sx += 36) {
+      pierDec.fillRect(sx, DOCK_Y + 5, 1, VIRTUAL_HEIGHT - DOCK_Y - 5);
+    }
+    // Weathered timber pilings along canal edges (extending all the way down to canal bed)
+    const pilingH = VIRTUAL_HEIGHT - (DOCK_Y + 4);
+    pierDec.fillStyle(0x3b2f28, 1);
+    pierDec.fillRect(WATER_LEFT - 7, DOCK_Y + 4, 7, pilingH);
+    pierDec.fillRect(WATER_RIGHT, DOCK_Y + 4, 7, pilingH);
+    pierDec.fillStyle(0x57463c, 1);
+    pierDec.fillRect(WATER_LEFT - 6, DOCK_Y + 4, 2, pilingH);
+    pierDec.fillRect(WATER_RIGHT + 1, DOCK_Y + 4, 2, pilingH);
+    // Iron mooring bollards (bitas) on pier edges
+    for (const bx of [178, 356]) {
+      pierDec.fillStyle(0x0f172a, 1);
+      pierDec.fillRect(bx - 4, DOCK_Y - 6, 8, 6);
+      pierDec.fillStyle(0x475569, 1);
+      pierDec.fillRect(bx - 3, DOCK_Y - 5, 6, 5);
+      pierDec.fillStyle(0x94a3b8, 1);
+      pierDec.fillRect(bx - 4, DOCK_Y - 6, 8, 2);
+    }
+
+    // Mechanical submerged pressure plate at canal floor
+    this.switchSprite = this.add
+      .image(SWITCH_X, WATER_FLOOR_Y - 5, 'switch_off')
+      .setDepth(14);
     this.switchLight = this.lighting.addLight({
       x: SWITCH_X,
-      y: WATER_FLOOR_Y - 6,
+      y: WATER_FLOOR_Y - 8,
       color: 0xef4444,
       radius: 34,
       alpha: 0.42,
@@ -103,22 +133,22 @@ export class Room11DensityScene extends BaseRoomScene {
       depth: 25
     });
 
-    // Exit gate on right pier
-    this.gateRect = this.add.rectangle(GATE_X, DOCK_Y - 22, 12, 44, 0x263347).setDepth(14);
-    this.gateRect.setStrokeStyle(1, 0x0f172a);
-    this.physics.add.existing(this.gateRect, true);
-    this.gateBody = this.gateRect.body as Phaser.Physics.Arcade.StaticBody;
-    this.physics.add.collider(this.player.sprite, this.gateRect);
+    // Framed Industrial Exit Gate on right pier (frame + rolling shutter door!)
+    this.add.image(GATE_X, DOCK_Y - 27, 'exit_gate_frame').setDepth(15);
+    this.gateDoor = this.add.image(GATE_X, DOCK_Y - 21, 'exit_gate_door').setDepth(14);
+    this.physics.add.existing(this.gateDoor, true);
+    this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
+    this.physics.add.collider(this.player.sprite, this.gateDoor);
     this.gateLight = this.lighting.addLight({
       x: GATE_X,
-      y: DOCK_Y - 46,
+      y: DOCK_Y - 49,
       color: 0xef4444,
       radius: 28,
       alpha: 0.42,
       depth: 25
     });
 
-    this.addAnchoredLabel('SALIDA', 474, DOCK_Y - 20, 'dim');
+    this.addAnchoredLabel('SALIDA', 476, DOCK_Y - 24, 'dim');
     this.addAnchoredLabel('Agua dulce · ρ = 1,0 g/cm³', SWITCH_X, 54, 'accent');
 
     // Dock Retrieval Winch (zero-softlock recovery)
@@ -190,24 +220,33 @@ export class Room11DensityScene extends BaseRoomScene {
   }
 
   private drawParallaxBackground(): void {
-    // BAND 1: Distant atmospheric sky & clouds (scrollFactor 0.15, desaturated pastel, no outlines)
+    // BAND 1: Smooth multi-step atmospheric sky & layered fluffy clouds (scrollFactor 0.15)
     const sky = this.add.graphics().setDepth(1).setScrollFactor(0.15);
-    sky.fillStyle(0x7eb8da, 1).fillRect(-20, 0, 420, 28);
-    sky.fillStyle(0x9bcce6, 1).fillRect(-20, 28, 420, 32);
-    sky.fillStyle(0xbeddeb, 1).fillRect(-20, 60, 420, 30);
-    sky.fillStyle(0xe6e4d5, 1).fillRect(-20, 90, 420, 34);
+    const skyBands: Array<[number, number, number]> = [
+      [0, 22, 0x76b2d6],
+      [22, 22, 0x8cc3e2],
+      [44, 22, 0xa5d3eb],
+      [66, 22, 0xc2e0ec],
+      [88, 22, 0xdce5df],
+      [110, 18, 0xe8e4d3]
+    ];
+    for (const [sy, sh, col] of skyBands) {
+      sky.fillStyle(col, 1).fillRect(-20, sy, 440, sh);
+    }
 
-    // Soft sun & misty clouds
+    // Soft sun & layered organic clouds
     sky.fillStyle(0xfdf7d4, 1).fillCircle(292, 24, 12);
     sky.fillStyle(0xffffff, 0.92).fillCircle(292, 24, 8);
     const clouds = [
-      [34, 18, 32],
-      [148, 12, 40],
-      [240, 28, 28]
+      [28, 16, 36],
+      [142, 11, 44],
+      [234, 26, 32]
     ];
     for (const [cx, cy, cw] of clouds) {
-      sky.fillStyle(0xf5f9fc, 0.88).fillRect(cx, cy + 3, cw, 6);
-      sky.fillRect(cx + 5, cy, cw - 10, 4);
+      sky.fillStyle(0xe2eef5, 0.75).fillRect(cx + 2, cy + 7, cw - 4, 3);
+      sky.fillStyle(0xf7fbfe, 0.92).fillRect(cx, cy + 4, cw, 5);
+      sky.fillRect(cx + 5, cy + 1, cw - 12, 4);
+      sky.fillRect(cx + 10, cy - 1, cw - 22, 3);
     }
 
     // BAND 2: Midground Rosario-Victoria bridge silhouette (scrollFactor 0.45, cool muted blue-gray)
@@ -509,19 +548,30 @@ export class Room11DensityScene extends BaseRoomScene {
       this.submergedSwitchPressed = false;
     }
 
-    this.switchRect.y = this.submergedSwitchPressed ? WATER_FLOOR_Y - 1 : WATER_FLOOR_Y - 3;
-    this.switchRect.setFillStyle(this.submergedSwitchPressed ? 0x10b981 : 0xef4444);
+    this.switchSprite.setTexture(this.submergedSwitchPressed ? 'switch_on' : 'switch_off');
     this.switchLight.setColor(this.submergedSwitchPressed ? 0x10b981 : 0xef4444);
 
     if (this.submergedSwitchPressed && !this.gateOpen) {
       this.gateOpen = true;
-      this.tweens.add({ targets: this.gateRect, y: DOCK_Y - 66, duration: 420, ease: 'Quad.easeOut' });
+      // Door rolls cleanly up into its header housing (scales Y smoothly into top box!)
+      this.tweens.add({
+        targets: this.gateDoor,
+        scaleY: 0.12,
+        y: DOCK_Y - 40,
+        duration: 420,
+        ease: 'Quad.easeOut'
+      });
       this.gateBody.enable = false;
       this.gateLight.setColor(0x10b981);
       sfx.switchClick();
     } else if (!this.submergedSwitchPressed && this.gateOpen) {
       this.gateOpen = false;
-      this.tweens.add({ targets: this.gateRect, y: DOCK_Y - 22, duration: 300 });
+      this.tweens.add({
+        targets: this.gateDoor,
+        scaleY: 1,
+        y: DOCK_Y - 21,
+        duration: 300
+      });
       this.gateBody.enable = true;
       this.gateLight.setColor(0xef4444);
     }

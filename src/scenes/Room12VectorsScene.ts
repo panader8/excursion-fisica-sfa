@@ -32,7 +32,7 @@ export class Room12VectorsScene extends BaseRoomScene {
   private cartX = 136;
   private cartVx = 0;
 
-  private cartRect!: Phaser.GameObjects.Rectangle;
+  private cartSprite!: Phaser.GameObjects.Image;
   private cartTop!: Phaser.GameObjects.Rectangle;
   private cartTopBody!: Phaser.Physics.Arcade.StaticBody;
   private vecGfx!: Phaser.GameObjects.Graphics;
@@ -40,9 +40,9 @@ export class Room12VectorsScene extends BaseRoomScene {
   private frLabel!: WorldLabelHandle;
   private phase1Label!: WorldLabelHandle;
   private phase2Label!: WorldLabelHandle;
-  private upperSwitch!: Phaser.GameObjects.Rectangle;
-  private sensorRect!: Phaser.GameObjects.Rectangle;
-  private gateRect!: Phaser.GameObjects.Rectangle;
+  private upperSwitch!: Phaser.GameObjects.Image;
+  private sensorSprite!: Phaser.GameObjects.Image;
+  private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
 
   private phase1Light!: DynamicLightHandle;
@@ -88,15 +88,13 @@ export class Room12VectorsScene extends BaseRoomScene {
     this.add.rectangle(242, RAIL_Y + 3, 356, 4, 0x475569).setDepth(7);
     this.add.rectangle(242, RAIL_Y + 1, 356, 1, 0xf8fafc).setDepth(7);
 
-    // Fixed left motor pulling LEFT with 200 N
-    this.add.rectangle(44, RAIL_Y - 3, 34, 24, 0x2d3b50).setDepth(10).setStrokeStyle(1, 0x0f172a);
-    this.add.rectangle(44, RAIL_Y - 12, 18, 5, 0xef4444).setDepth(12);
-    this.addAnchoredLabel('Motor: ← 200 N', 48, RAIL_Y + 18, 'warn');
+    // Fixed left electric winch motor pulling LEFT with 200 N (label cleanly above motor, never over student!)
+    this.add.image(44, RAIL_Y - 4, 'winch_motor').setDepth(11);
+    this.addAnchoredLabel('Motor: ← 200 N', 48, RAIL_Y - 28, 'warn');
 
-    // Moving carriage on rail + rideable one-way top platform
-    this.cartRect = this.add.rectangle(this.cartX, RAIL_Y - 2, 48, 12, 0x475569).setDepth(12);
-    this.cartRect.setStrokeStyle(1, 0x0f172a);
-    this.cartTop = this.add.rectangle(this.cartX, CART_TOP_Y, 52, 5, 0x0284c7).setDepth(13);
+    // Wheeled moving carriage on rail + rideable one-way top collider
+    this.cartSprite = this.add.image(this.cartX, RAIL_Y - 3, 'rail_carriage').setDepth(12);
+    this.cartTop = this.add.rectangle(this.cartX, CART_TOP_Y, 52, 5, 0x000000, 0).setDepth(13);
     this.physics.add.existing(this.cartTop, true);
     this.cartTopBody = this.cartTop.body as Phaser.Physics.Arcade.StaticBody;
     this.cartTopBody.checkCollision.down = false;
@@ -105,20 +103,19 @@ export class Room12VectorsScene extends BaseRoomScene {
     this.cartTopBody.checkCollision.up = true;
     this.physics.add.collider(this.player.sprite, this.cartTop);
 
-    // Phase 1 switch on upper balcony (requires FR = 0 N)
-    this.upperSwitch = this.add.rectangle(270, BALCONY_Y - 3, 28, 6, 0xef4444).setDepth(12);
+    // Mechanical Phase 1 switch on upper balcony (requires FR = 0 N)
+    this.upperSwitch = this.add.image(270, BALCONY_Y - 5, 'switch_off').setDepth(12);
     this.phase1Light = this.lighting.addLight({
       x: 270,
-      y: BALCONY_Y - 6,
+      y: BALCONY_Y - 8,
       color: 0xef4444,
       radius: 26,
       alpha: 0.34
     });
-    this.phase1Label = this.addAnchoredLabel('Fase 1: equilibrio (0 N)', 270, 56, 'accent');
+    this.phase1Label = this.addAnchoredLabel('Fase 1: equilibrio (0 N)', 270, 54, 'accent');
 
-    // Phase 2 sensor on right end of rail (requires exact FR = 100 N →)
-    this.sensorRect = this.add.rectangle(SENSOR_X, RAIL_Y - 3, 14, 28, 0x2d3b50).setDepth(12);
-    this.sensorRect.setStrokeStyle(1, 0x0f172a);
+    // Spring-loaded Force Impact Sensor on right end of rail (requires exact FR = 100 N →)
+    this.sensorSprite = this.add.image(SENSOR_X, RAIL_Y - 3, 'sensor_idle').setDepth(12);
     this.phase2Light = this.lighting.addLight({
       x: SENSOR_X,
       y: RAIL_Y - 4,
@@ -128,20 +125,20 @@ export class Room12VectorsScene extends BaseRoomScene {
     });
     this.phase2Label = this.addAnchoredLabel('Fase 2: 100 N →', 416, 62, 'accent');
 
-    // Exit gate on right main floor
-    this.gateRect = this.add.rectangle(GATE_X, FLOOR_Y - 22, 12, 44, 0x263347).setDepth(14);
-    this.gateRect.setStrokeStyle(1, 0x0f172a);
-    this.physics.add.existing(this.gateRect, true);
-    this.gateBody = this.gateRect.body as Phaser.Physics.Arcade.StaticBody;
-    this.physics.add.collider(this.player.sprite, this.gateRect);
+    // Framed Industrial Exit Gate on right main floor
+    this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
+    this.gateDoor = this.add.image(GATE_X, FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
+    this.physics.add.existing(this.gateDoor, true);
+    this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
+    this.physics.add.collider(this.player.sprite, this.gateDoor);
     this.gateLight = this.lighting.addLight({
       x: GATE_X,
-      y: FLOOR_Y - 46,
+      y: FLOOR_Y - 49,
       color: 0xef4444,
       radius: 26,
       alpha: 0.34
     });
-    this.addAnchoredLabel('SALIDA', 494, FLOOR_Y - 20, 'dim');
+    this.addAnchoredLabel('SALIDA', 494, FLOOR_Y - 24, 'dim');
 
     // Dynamic resultant readout & luminous scaled vector arrows
     this.frLabel = overlay.createWorldLabel('FR = 200 N ←', this.cartX, RAIL_Y - 34, 'vector');
@@ -307,7 +304,7 @@ export class Room12VectorsScene extends BaseRoomScene {
       burstParticles(this, SENSOR_X - 6, RAIL_Y - 3, 0xef4444, 16, 22);
     }
 
-    this.cartRect.setPosition(this.cartX, RAIL_Y - 2);
+    this.cartSprite.setPosition(this.cartX, RAIL_Y - 3);
     this.cartTop.setPosition(this.cartX, CART_TOP_Y);
     this.cartTopBody.updateFromGameObject();
 
@@ -421,7 +418,7 @@ export class Room12VectorsScene extends BaseRoomScene {
       Math.abs(this.player.sprite.y - BALCONY_Y) < 16;
     if (!this.phase1Done && netN === 0 && onUpperSwitch) {
       this.phase1Done = true;
-      this.upperSwitch.setFillStyle(0x10b981);
+      this.upperSwitch.setTexture('switch_on');
       this.phase1Light.setColor(0x10b981);
       this.phase1Label.setText('✓ Fase 1 OK (FR = 0 N)');
       this.phase1Label.setVariant('ok');
@@ -432,12 +429,12 @@ export class Room12VectorsScene extends BaseRoomScene {
 
     if (!this.phase2Done) {
       if (this.overloadFlashTimer > 0) {
-        this.sensorRect.setFillStyle(0xef4444);
+        this.sensorSprite.setTexture('sensor_warn');
         this.phase2Light.setColor(0xef4444);
         this.phase2Label.setText(`¡Sobrecarga! ${netN} N > 100 N`);
         this.phase2Label.setVariant('warn');
       } else {
-        this.sensorRect.setFillStyle(0x2d3b50);
+        this.sensorSprite.setTexture('sensor_idle');
         this.phase2Light.setColor(0xef4444);
         this.phase2Label.setText('Fase 2: 100 N →');
         this.phase2Label.setVariant('accent');
@@ -446,7 +443,7 @@ export class Room12VectorsScene extends BaseRoomScene {
 
     if (this.phase1Done && !this.phase2Done && netN === 100 && this.cartX >= 376) {
       this.phase2Done = true;
-      this.sensorRect.setFillStyle(0x10b981);
+      this.sensorSprite.setTexture('sensor_ok');
       this.phase2Light.setColor(0x10b981);
       this.phase2Label.setText('✓ Fase 2 OK (100 N →)');
       this.phase2Label.setVariant('ok');
@@ -457,7 +454,13 @@ export class Room12VectorsScene extends BaseRoomScene {
 
       if (!this.gateOpen) {
         this.gateOpen = true;
-        this.tweens.add({ targets: this.gateRect, y: FLOOR_Y - 66, duration: 400, ease: 'Quad.easeOut' });
+        this.tweens.add({
+          targets: this.gateDoor,
+          scaleY: 0.12,
+          y: FLOOR_Y - 40,
+          duration: 400,
+          ease: 'Quad.easeOut'
+        });
         this.gateBody.enable = false;
         this.gateLight.setColor(0x10b981);
       }
