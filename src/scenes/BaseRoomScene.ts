@@ -54,6 +54,10 @@ export abstract class BaseRoomScene extends Phaser.Scene {
   private camFloatX = 0;
   private panOverrideX: number | null = null;
   private panTimerMs = 0;
+  private introPanActive = false;
+  private introPanElapsedMs = 0;
+  private introStartX = 0;
+  private introEndX = 0;
   private anchoredLabels: AnchoredLabel[] = [];
 
   protected initRoomBase(cfg: RoomInitConfig): void {
@@ -84,13 +88,18 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     this.player = new PlayerController(this, this.lighting, cfg.player);
     this.physics.add.collider(this.player.sprite, this.platforms);
 
-    // Initialize camera centered cleanly around spawn
+    // Initialize camera centered cleanly around spawn, then run gentle establishing pan to exit gate
+    const maxScroll = Math.max(0, cfg.worldWidth - VIRTUAL_WIDTH);
     this.camFloatX = Phaser.Math.Clamp(
       cfg.player.x + 28 - VIRTUAL_WIDTH / 2,
       0,
-      Math.max(0, cfg.worldWidth - VIRTUAL_WIDTH)
+      maxScroll
     );
     this.cameras.main.scrollX = Math.round(this.camFloatX);
+    this.introStartX = this.camFloatX;
+    this.introEndX = maxScroll;
+    this.introPanActive = maxScroll > 20;
+    this.introPanElapsedMs = 0;
 
     this.hud = overlay.mountRoomHud(this.roomMeta, this.player.input, {
       onHub: () => this.scene.start(SCENE_KEYS.HUB),
@@ -178,23 +187,64 @@ export abstract class BaseRoomScene extends Phaser.Scene {
 
     this.player.update(delta, this.roomDone);
 
-    // Smooth look-ahead horizontal scrolling camera (with integer snapping)
+    // Smooth establishing pan to exit gate on room start (immediately skippable on any input)
     const dt = Math.min(delta, 50) / 1000;
     const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
     let targetX: number;
-    if (this.panTimerMs > 0 && this.panOverrideX !== null) {
-      this.panTimerMs = Math.max(0, this.panTimerMs - delta);
-      targetX = this.panOverrideX;
-      if (this.panTimerMs <= 0) this.panOverrideX = null;
-    } else {
-      const lookAhead = this.player.facing * 26;
-      targetX = Phaser.Math.Clamp(
-        this.player.sprite.x + lookAhead - VIRTUAL_WIDTH / 2,
-        0,
-        maxScroll
-      );
+    let useInstantSnap = false;
+
+    if (this.introPanActive) {
+      const playerInteracted =
+        this.player.input.axisX !== 0 ||
+        this.player.input.jumpHeld;
+      if (playerInteracted) {
+        this.introPanActive = false;
+      } else {
+        this.introPanElapsedMs += Math.min(delta, 50);
+        const holdStart = 320;
+        const panOutDur = 1150;
+        const holdEnd = 550;
+        const panBackDur = 900;
+        const t = this.introPanElapsedMs;
+
+        if (t < holdStart) {
+          this.camFloatX = this.introStartX;
+        } else if (t < holdStart + panOutDur) {
+          const p = (t - holdStart) / panOutDur;
+          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
+          this.camFloatX = Phaser.Math.Linear(this.introStartX, this.introEndX, eased);
+        } else if (t < holdStart + panOutDur + holdEnd) {
+          this.camFloatX = this.introEndX;
+        } else if (t < holdStart + panOutDur + holdEnd + panBackDur) {
+          const p = (t - holdStart - panOutDur - holdEnd) / panBackDur;
+          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
+          this.camFloatX = Phaser.Math.Linear(this.introEndX, this.introStartX, eased);
+        } else {
+          this.camFloatX = this.introStartX;
+          this.introPanActive = false;
+        }
+        targetX = this.camFloatX;
+        useInstantSnap = true;
+      }
     }
-    this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * 5.2));
+
+    if (!this.introPanActive) {
+      if (this.panTimerMs > 0 && this.panOverrideX !== null) {
+        this.panTimerMs = Math.max(0, this.panTimerMs - delta);
+        targetX = this.panOverrideX;
+        if (this.panTimerMs <= 0) this.panOverrideX = null;
+      } else {
+        const lookAhead = this.player.facing * 26;
+        targetX = Phaser.Math.Clamp(
+          this.player.sprite.x + lookAhead - VIRTUAL_WIDTH / 2,
+          0,
+          maxScroll
+        );
+      }
+      if (!useInstantSnap) {
+        this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * 5.2));
+      }
+    }
     this.cameras.main.scrollX = Math.round(this.camFloatX);
 
     // Keep all static world labels projected cleanly through the scrolling camera
