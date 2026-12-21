@@ -1,0 +1,294 @@
+import Phaser from 'phaser';
+import {
+  SCENE_KEYS,
+  VIRTUAL_HEIGHT,
+  VIRTUAL_WIDTH,
+  getRoomMeta,
+  getSceneForRoom,
+  type RoomId,
+  type RoomMeta
+} from '../core/config';
+import { sfx } from '../core/audio';
+import { progress } from '../core/progress';
+import { DynamicLightingSystem, burstParticles } from '../core/lighting';
+import { PlayerController, type PlayerOptions } from '../core/player';
+import {
+  overlay,
+  type LabelVariant,
+  type RoomHudHandle,
+  type WorldLabelHandle
+} from '../ui/overlay';
+
+export interface RoomInitConfig {
+  roomId: RoomId;
+  worldWidth: number;
+  gravityY: number;
+  bgColor: string;
+  player: PlayerOptions;
+}
+
+interface AnchoredLabel {
+  handle: WorldLabelHandle;
+  worldX: number;
+  worldY: number;
+}
+
+/**
+ * Shared base class for all scrolling 320x180 rooms:
+ * - Smooth horizontal look-ahead camera with integer pixel snapping
+ * - Cause-and-effect foreshadow pan when opening off-screen gates
+ * - Camera-synced DOM world labels
+ * - Band-3 layered platforms, causal conduit cables, and single-target focus brackets
+ */
+export abstract class BaseRoomScene extends Phaser.Scene {
+  protected roomMeta!: RoomMeta;
+  protected worldWidth = VIRTUAL_WIDTH;
+  protected lighting!: DynamicLightingSystem;
+  protected platforms!: Phaser.Physics.Arcade.StaticGroup;
+  protected player!: PlayerController;
+  protected hud!: RoomHudHandle;
+  protected focusGfx!: Phaser.GameObjects.Graphics;
+  protected cableGfx!: Phaser.GameObjects.Graphics;
+  protected roomDone = false;
+
+  private camFloatX = 0;
+  private panOverrideX: number | null = null;
+  private panTimerMs = 0;
+  private anchoredLabels: AnchoredLabel[] = [];
+
+  protected initRoomBase(cfg: RoomInitConfig): void {
+    this.roomDone = false;
+    this.worldWidth = cfg.worldWidth;
+    this.panOverrideX = null;
+    this.panTimerMs = 0;
+    this.anchoredLabels = [];
+    this.roomMeta = getRoomMeta(cfg.roomId);
+
+    // Keep browser URL in sync with active room so page refresh stays on current room
+    try {
+      const nextUrl = `${window.location.pathname}?unidad=1&sala=${cfg.roomId}`;
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history restrictions in sandboxed iframes.
+    }
+
+    this.physics.world.setBounds(0, 0, cfg.worldWidth, VIRTUAL_HEIGHT);
+    this.physics.world.gravity.y = cfg.gravityY;
+    this.cameras.main.setBackgroundColor(cfg.bgColor);
+    this.cameras.main.setBounds(0, 0, cfg.worldWidth, VIRTUAL_HEIGHT);
+
+    this.lighting = new DynamicLightingSystem(this);
+    this.platforms = this.physics.add.staticGroup();
+    this.cableGfx = this.add.graphics().setDepth(11);
+    this.focusGfx = this.add.graphics().setDepth(28);
+    this.player = new PlayerController(this, this.lighting, cfg.player);
+    this.physics.add.collider(this.player.sprite, this.platforms);
+
+    // Initialize camera centered cleanly around spawn
+    this.camFloatX = Phaser.Math.Clamp(
+      cfg.player.x + 28 - VIRTUAL_WIDTH / 2,
+      0,
+      Math.max(0, cfg.worldWidth - VIRTUAL_WIDTH)
+    );
+    this.cameras.main.scrollX = Math.round(this.camFloatX);
+
+    this.hud = overlay.mountRoomHud(this.roomMeta, this.player.input, {
+      onHub: () => this.scene.start(SCENE_KEYS.HUB),
+      onReset: () => this.scene.restart()
+    });
+
+    this.events.once('shutdown', () => {
+      this.player.input.clearTouch();
+      this.lighting.destroy();
+      overlay.clearAll();
+      this.anchoredLabels = [];
+    });
+  }
+
+  /**
+   * Registers a static world-space DOM label that automatically scrolls with the camera.
+   */
+  protected addAnchoredLabel(
+    text: string,
+    worldX: number,
+    worldY: number,
+    variant: LabelVariant = 'dim'
+  ): WorldLabelHandle {
+    const handle = overlay.createWorldLabel(text, worldX, worldY, variant);
+    this.anchoredLabels.push({ handle, worldX, worldY });
+    handle.setWorldPos(worldX, worldY, this.cameras.main);
+    return handle;
+  }
+
+  /**
+   * Band-3 Playable Platform with clean Value Separation:
+   * solid body + bright sunlit cap + crisp 1px dark structural edge below cap.
+   */
+  protected addSolidPlatform(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fillColor: number,
+    topEdgeColor: number,
+    highlightColor = 0xf8fafc,
+    oneWay = false
+  ): Phaser.GameObjects.Rectangle {
+    const bodyRect = this.add
+      .rectangle(x + w / 2, y + h / 2, w, h, fillColor)
+      .setDepth(8);
+    this.physics.add.existing(bodyRect, true);
+    this.platforms.add(bodyRect);
+
+    if (oneWay) {
+      const body = bodyRect.body as Phaser.Physics.Arcade.StaticBody;
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+      body.checkCollision.up = true;
+    }
+
+    // Subtle dark structural rim separating top cap from vertical face
+    this.add.rectangle(x + w / 2, y + 4.5, w, 1, 0x0f172a, 0.55).setDepth(9);
+    this.add.rectangle(x + w / 2, y + 2, w, 4, topEdgeColor).setDepth(9);
+    this.add.rectangle(x + w / 2, y + 0.5, w, 1, highlightColor).setDepth(10);
+    return bodyRect;
+  }
+
+  /**
+   * Briefly pans the camera to show an off-screen cause-and-effect payoff (e.g. gate opening).
+   */
+  protected panCameraBriefly(targetWorldX: number, durationMs = 950): void {
+    const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
+    if (maxScroll <= 4) return;
+    this.panOverrideX = Phaser.Math.Clamp(targetWorldX - VIRTUAL_WIDTH / 2, 0, maxScroll);
+    this.panTimerMs = durationMs;
+  }
+
+  protected shakeMicro(intensity = 0.006, durationMs = 110): void {
+    this.cameras.main.shake(durationMs, intensity);
+  }
+
+  protected handleCommonUpdate(time: number, delta: number): boolean {
+    if (this.player.input.consumeResetPressed()) {
+      sfx.switchClick();
+      this.scene.restart();
+      return false;
+    }
+
+    this.player.update(delta, this.roomDone);
+
+    // Smooth look-ahead horizontal scrolling camera (with integer snapping)
+    const dt = Math.min(delta, 50) / 1000;
+    const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
+    let targetX: number;
+    if (this.panTimerMs > 0 && this.panOverrideX !== null) {
+      this.panTimerMs = Math.max(0, this.panTimerMs - delta);
+      targetX = this.panOverrideX;
+      if (this.panTimerMs <= 0) this.panOverrideX = null;
+    } else {
+      const lookAhead = this.player.facing * 26;
+      targetX = Phaser.Math.Clamp(
+        this.player.sprite.x + lookAhead - VIRTUAL_WIDTH / 2,
+        0,
+        maxScroll
+      );
+    }
+    this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * 5.2));
+    this.cameras.main.scrollX = Math.round(this.camFloatX);
+
+    // Keep all static world labels projected cleanly through the scrolling camera
+    for (const item of this.anchoredLabels) {
+      item.handle.setWorldPos(item.worldX, item.worldY, this.cameras.main);
+    }
+
+    this.lighting.update(time);
+    this.focusGfx.clear();
+    this.cableGfx.clear();
+    return true;
+  }
+
+  /**
+   * Draws a clear physical cause-and-effect conduit cable linking a mechanism to a gate.
+   */
+  protected drawCausalCable(points: Array<[number, number]>, active: boolean): void {
+    if (points.length < 2) return;
+    const drawPath = () => {
+      this.cableGfx.beginPath();
+      this.cableGfx.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i++) {
+        this.cableGfx.lineTo(points[i][0], points[i][1]);
+      }
+      this.cableGfx.strokePath();
+    };
+    // Dark structural casing
+    this.cableGfx.lineStyle(4, 0x0f172a, 0.85);
+    drawPath();
+    // Functional accent core: coral red (locked) -> emerald green (active)
+    this.cableGfx.lineStyle(2, active ? 0x10b981 : 0xef4444, active ? 1 : 0.78);
+    drawPath();
+  }
+
+  /**
+   * Draws a crisp pixel-art corner bracket around the single object
+   * that pressing USAR / E will act on right now.
+   */
+  protected drawFocusBracket(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    color = 0x38bdf8
+  ): void {
+    const hw = w / 2 + 3;
+    const hh = h / 2 + 3;
+    const arm = 5;
+    const left = Math.round(x - hw);
+    const right = Math.round(x + hw);
+    const top = Math.round(y - hh);
+    const bottom = Math.round(y + hh);
+
+    this.focusGfx.lineStyle(3, 0x0f172a, 0.9);
+    this.strokeCorners(left, right, top, bottom, arm);
+    this.focusGfx.lineStyle(1.5, color, 1);
+    this.strokeCorners(left, right, top, bottom, arm);
+  }
+
+  private strokeCorners(
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    arm: number
+  ): void {
+    this.focusGfx.lineBetween(left, top, left + arm, top);
+    this.focusGfx.lineBetween(left, top, left, top + arm);
+    this.focusGfx.lineBetween(right, top, right - arm, top);
+    this.focusGfx.lineBetween(right, top, right, top + arm);
+    this.focusGfx.lineBetween(left, bottom, left + arm, bottom);
+    this.focusGfx.lineBetween(left, bottom, left, bottom - arm);
+    this.focusGfx.lineBetween(right, bottom, right - arm, bottom);
+    this.focusGfx.lineBetween(right, bottom, right, bottom - arm);
+  }
+
+  protected finishRoom(): void {
+    if (this.roomDone) return;
+    this.roomDone = true;
+    progress.markRoomCompleted(this.roomMeta.id);
+    sfx.success();
+    burstParticles(
+      this,
+      this.player.sprite.x,
+      this.player.centerY,
+      0x34d399,
+      24,
+      32,
+      46
+    );
+    const nextRoom = this.roomMeta.nextRoom;
+    this.hud.showComplete(
+      nextRoom ? () => this.scene.start(getSceneForRoom(nextRoom)) : undefined,
+      () => this.scene.restart()
+    );
+  }
+}

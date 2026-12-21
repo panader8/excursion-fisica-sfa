@@ -1,0 +1,515 @@
+import type Phaser from 'phaser';
+import {
+  TOUR_STOPS,
+  UNIT1_ROOMS,
+  VIRTUAL_HEIGHT,
+  VIRTUAL_WIDTH,
+  type RoomId,
+  type RoomMeta
+} from '../core/config';
+import { sfx } from '../core/audio';
+import { progress } from '../core/progress';
+import type { InputController } from '../core/input';
+
+export type LabelVariant = 'crate' | 'active' | 'accent' | 'vector' | 'ok' | 'warn' | 'dim';
+
+export interface WorldLabelHandle {
+  el: HTMLDivElement;
+  setText: (text: string) => void;
+  /** Set position in world coordinates, automatically projected through active scrolling camera */
+  setWorldPos: (worldX: number, worldY: number, camera?: Phaser.Cameras.Scene2D.Camera) => void;
+  /** Set position directly in screen/virtual coordinates (0..VIRTUAL_WIDTH, 0..VIRTUAL_HEIGHT) */
+  setPos: (screenX: number, screenY: number) => void;
+  setVariant: (variant: LabelVariant) => void;
+  setVisible: (visible: boolean) => void;
+  setOnClick: (handler: (() => void) | null) => void;
+  destroy: () => void;
+}
+
+export interface RoomHudHandle {
+  showRadio: (text: string) => void;
+  dismissRadio: () => void;
+  showComplete: (onNext?: () => void, onRetry?: () => void) => void;
+}
+
+class OverlayManager {
+  private appEl: HTMLElement;
+  private topSlot: HTMLElement;
+  private labelsRoot: HTMLElement;
+  private deckSlot: HTMLElement;
+  private modalSlot: HTMLElement;
+
+  constructor() {
+    this.appEl = document.getElementById('app')!;
+    this.topSlot = document.getElementById('hud-top-slot')!;
+    this.labelsRoot = document.getElementById('world-labels')!;
+    this.deckSlot = document.getElementById('deck-slot')!;
+    this.modalSlot = document.getElementById('modal-slot')!;
+  }
+
+  public clearAll(): void {
+    this.topSlot.innerHTML = '';
+    this.labelsRoot.innerHTML = '';
+    this.deckSlot.innerHTML = '';
+    this.modalSlot.innerHTML = '';
+  }
+
+  public createWorldLabel(
+    text: string,
+    x: number,
+    y: number,
+    variant: LabelVariant = 'crate'
+  ): WorldLabelHandle {
+    const el = document.createElement('div');
+    el.className = `world-label ${variant}`;
+    el.textContent = text;
+    el.style.left = `${(x / VIRTUAL_WIDTH) * 100}%`;
+    el.style.top = `${(y / VIRTUAL_HEIGHT) * 100}%`;
+    this.labelsRoot.appendChild(el);
+
+    let visibleFlag = true;
+    let clickHandler: (() => void) | null = null;
+
+    const applyScreenPos = (sx: number, sy: number) => {
+      const inView =
+        visibleFlag &&
+        sx >= -40 &&
+        sx <= VIRTUAL_WIDTH + 40 &&
+        sy >= -20 &&
+        sy <= VIRTUAL_HEIGHT + 20;
+      el.style.display = inView ? 'block' : 'none';
+      if (!inView) return;
+      // Follow true world projection smoothly so labels glide cleanly without edge-clipping jumps
+      const edgeFade =
+        sx < 14
+          ? Math.max(0, (sx + 10) / 24)
+          : sx > VIRTUAL_WIDTH - 14
+            ? Math.max(0, (VIRTUAL_WIDTH + 10 - sx) / 24)
+            : 1;
+      el.style.opacity = edgeFade.toFixed(2);
+      const clampedY = Math.max(12, Math.min(VIRTUAL_HEIGHT - 10, sy));
+      el.style.left = `${(sx / VIRTUAL_WIDTH) * 100}%`;
+      el.style.top = `${(clampedY / VIRTUAL_HEIGHT) * 100}%`;
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (!clickHandler) return;
+      e.preventDefault();
+      e.stopPropagation();
+      sfx.unlock();
+      clickHandler();
+    });
+
+    return {
+      el,
+      setText(next: string) {
+        if (el.textContent !== next) el.textContent = next;
+      },
+      setWorldPos(worldX: number, worldY: number, camera?: Phaser.Cameras.Scene2D.Camera) {
+        const sx = camera ? worldX - camera.scrollX : worldX;
+        const sy = camera ? worldY - camera.scrollY : worldY;
+        applyScreenPos(sx, sy);
+      },
+      setPos(screenX: number, screenY: number) {
+        applyScreenPos(screenX, screenY);
+      },
+      setVariant(next: LabelVariant) {
+        const cls = `world-label ${next}`;
+        if (el.className !== cls) el.className = cls;
+      },
+      setVisible(visible: boolean) {
+        visibleFlag = visible;
+        el.style.display = visible ? 'block' : 'none';
+      },
+      setOnClick(handler: (() => void) | null) {
+        clickHandler = handler;
+        el.style.pointerEvents = handler ? 'auto' : 'none';
+        el.style.cursor = handler ? 'pointer' : 'default';
+      },
+      destroy() {
+        el.remove();
+      }
+    };
+  }
+
+  public mountHub(onSelectRoom: (id: RoomId) => void): void {
+    this.clearAll();
+    this.appEl.dataset.mode = 'hub';
+    const completed = progress.getCompletedCount();
+
+    const bar = document.createElement('div');
+    bar.className = 'hud-bar';
+    bar.innerHTML = `
+      <div class="hud-badge">
+        <span class="dot"></span>
+        <span class="badge-title">EXCURSIÓN FÍSICA · 2° SFA · Colectivo Línea K</span>
+      </div>
+      <div class="hud-actions">
+        <button class="hud-btn" id="btn-fs-hub" type="button" title="Pantalla completa">⛶</button>
+        <button class="hud-btn" id="btn-mute-hub" type="button" title="Audio"></button>
+      </div>
+    `;
+    this.topSlot.appendChild(bar);
+    this.wireMuteButton(bar.querySelector('#btn-mute-hub') as HTMLButtonElement);
+    this.wireFullscreenButton(bar.querySelector('#btn-fs-hub') as HTMLButtonElement);
+
+    const panel = document.createElement('div');
+    panel.className = 'hub-panel';
+
+    const sub = document.createElement('div');
+    sub.className = 'hub-subhead';
+    sub.innerHTML = `
+      <span><strong>Parada 1 · Unidad 1:</strong> Magnitudes y Unidades</span>
+      <span>${completed}/3 salas completadas</span>
+    `;
+    panel.appendChild(sub);
+
+    const roomsGrid = document.createElement('div');
+    roomsGrid.className = 'hub-rooms';
+    for (const room of UNIT1_ROOMS) {
+      const done = progress.isRoomCompleted(room.id);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `room-card${done ? ' done' : ''}`;
+      card.innerHTML = `
+        <div class="rc-top">
+          <span>${room.shortTitle}</span>
+          <span>${done ? '✓ COMPLETADA' : 'JUGAR →'}</span>
+        </div>
+        <div class="rc-name">${room.title}</div>
+        <div class="rc-sub">${room.topic}</div>
+      `;
+      card.addEventListener('click', () => {
+        sfx.unlock();
+        sfx.switchClick();
+        onSelectRoom(room.id);
+      });
+      roomsGrid.appendChild(card);
+    }
+    panel.appendChild(roomsGrid);
+
+    const stops = document.createElement('div');
+    stops.className = 'hub-stops';
+    for (const stop of TOUR_STOPS) {
+      const pill = document.createElement('span');
+      pill.className = `stop-pill${stop.unlocked ? ' active' : ''}`;
+      pill.textContent = stop.unlocked
+        ? `U${stop.unit} · ${stop.title}`
+        : `U${stop.unit} · Próxima parada`;
+      stops.appendChild(pill);
+    }
+    panel.appendChild(stops);
+
+    this.deckSlot.appendChild(panel);
+  }
+
+  public mountRoomHud(
+    room: RoomMeta,
+    input: InputController,
+    opts: { onHub: () => void; onReset: () => void }
+  ): RoomHudHandle {
+    this.topSlot.innerHTML = '';
+    this.deckSlot.innerHTML = '';
+    this.modalSlot.innerHTML = '';
+    this.appEl.dataset.mode = 'room';
+
+    const bar = document.createElement('div');
+    bar.className = 'hud-bar';
+    bar.innerHTML = `
+      <div class="hud-badge">
+        <span class="dot"></span>
+        <span class="badge-title">${room.shortTitle} · ${room.title}</span>
+      </div>
+      <div class="hud-actions">
+        <button class="hud-btn accent" id="btn-booklet" type="button" title="Qué sección del cuadernillo mirar">📖 ?</button>
+        <button class="hud-btn" id="btn-reset" type="button" title="Reiniciar sala (R)">↻</button>
+        <button class="hud-btn" id="btn-mute" type="button" title="Audio"></button>
+        <button class="hud-btn" id="btn-fs" type="button" title="Pantalla completa">⛶</button>
+        <button class="hud-btn primary" id="btn-hub" type="button" title="Volver al Colectivo">⌂</button>
+      </div>
+    `;
+    this.topSlot.appendChild(bar);
+
+    this.wireMuteButton(bar.querySelector('#btn-mute') as HTMLButtonElement);
+    this.wireFullscreenButton(bar.querySelector('#btn-fs') as HTMLButtonElement);
+    (bar.querySelector('#btn-reset') as HTMLButtonElement).addEventListener('click', () => {
+      sfx.unlock();
+      sfx.switchClick();
+      opts.onReset();
+    });
+    (bar.querySelector('#btn-hub') as HTMLButtonElement).addEventListener('click', () => {
+      sfx.unlock();
+      sfx.switchClick();
+      opts.onHub();
+    });
+    (bar.querySelector('#btn-booklet') as HTMLButtonElement).addEventListener('click', () => {
+      sfx.unlock();
+      sfx.radioBeep();
+      this.openBookletModal(room);
+    });
+
+    // Handy Radio Bar
+    let radioEl: HTMLDivElement | null = null;
+    const dismissRadio = () => {
+      if (radioEl) {
+        radioEl.remove();
+        radioEl = null;
+      }
+    };
+    const showRadio = (text: string) => {
+      dismissRadio();
+      const el = document.createElement('div');
+      el.className = 'radio-bar';
+      el.innerHTML = `
+        <span class="radio-tag">((•)) HANDY</span>
+        <span class="radio-text">${text}</span>
+        <button class="radio-close" type="button">OK</button>
+      `;
+      el.querySelector('.radio-close')!.addEventListener('click', () => {
+        sfx.unlock();
+        dismissRadio();
+      });
+      this.deckSlot.insertBefore(el, this.deckSlot.firstChild);
+      radioEl = el;
+      sfx.radioBeep();
+    };
+
+    // Tactile Horizontal Multi-Touch Controls
+    const touch = document.createElement('div');
+    touch.className = 'touch-controls';
+    touch.innerHTML = `
+      <div class="dpad-group">
+        <button class="dpad-btn" id="t-left" type="button" aria-label="Izquierda">◀</button>
+        <button class="dpad-btn" id="t-right" type="button" aria-label="Derecha">▶</button>
+      </div>
+      <div class="ab-group">
+        <button class="ab-btn use" id="t-use" type="button" aria-label="Usar">✋<span>USAR</span></button>
+        <button class="ab-btn jump" id="t-jump" type="button" aria-label="Saltar">▲<span>SALTO</span></button>
+      </div>
+    `;
+    this.deckSlot.appendChild(touch);
+
+    const hint = document.createElement('div');
+    hint.className = 'pc-hint';
+    hint.textContent =
+      'A/D o ←/→ mover · Espacio/W saltar · E o clic interactuar · R reiniciar';
+    this.deckSlot.appendChild(hint);
+
+    const leftBtn = touch.querySelector('#t-left') as HTMLButtonElement;
+    const rightBtn = touch.querySelector('#t-right') as HTMLButtonElement;
+    const useBtn = touch.querySelector('#t-use') as HTMLButtonElement;
+    const jumpBtn = touch.querySelector('#t-jump') as HTMLButtonElement;
+
+    this.bindMultiTouchControls(touch, { leftBtn, rightBtn, useBtn, jumpBtn }, input);
+
+    showRadio(room.radioIntro);
+
+    const showComplete = (onNext?: () => void, onRetry?: () => void) => {
+      dismissRadio();
+      this.modalSlot.innerHTML = '';
+      const bd = document.createElement('div');
+      bd.className = 'modal-backdrop';
+      const isLast = !room.nextRoom;
+      bd.innerHTML = `
+        <div class="modal-card complete">
+          <div class="modal-kicker">✓ ${room.shortTitle} completada</div>
+          <h2>${room.lawTitle}</h2>
+          <p class="modal-body">${room.lawText}</p>
+          <div class="modal-actions">
+            <button class="hud-btn" id="cc-retry" type="button">↻ Repetir</button>
+            ${
+              isLast
+                ? `<button class="hud-btn mint" id="cc-finish" type="button">✓ Volver al Colectivo</button>`
+                : `<button class="hud-btn" id="cc-hub" type="button">⌂ Colectivo</button>
+                   <button class="hud-btn mint" id="cc-next" type="button">Siguiente (${room.nextRoom}) →</button>`
+            }
+          </div>
+        </div>
+      `;
+      bd.querySelector('#cc-retry')!.addEventListener('click', () => {
+        bd.remove();
+        onRetry?.();
+      });
+      bd.querySelector('#cc-hub')?.addEventListener('click', () => {
+        bd.remove();
+        opts.onHub();
+      });
+      bd.querySelector('#cc-next')?.addEventListener('click', () => {
+        bd.remove();
+        onNext?.();
+      });
+      bd.querySelector('#cc-finish')?.addEventListener('click', () => {
+        bd.remove();
+        opts.onHub();
+      });
+      this.modalSlot.appendChild(bd);
+    };
+
+    return { showRadio, dismissRadio, showComplete };
+  }
+
+  private openBookletModal(room: RoomMeta): void {
+    this.modalSlot.innerHTML = '';
+    const bd = document.createElement('div');
+    bd.className = 'modal-backdrop';
+    bd.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-kicker">📖 Referencia del Cuadernillo · 2do SFA</div>
+        <h2>${room.bookletSection}</h2>
+        <p class="modal-body">${room.bookletHint}</p>
+        <p class="modal-note">Sin atajos ni respuestas regaladas: probá tu hipótesis en la sala.</p>
+        <div class="modal-actions">
+          <button class="hud-btn primary" id="bk-close" type="button">Volver a la sala</button>
+        </div>
+      </div>
+    `;
+    const close = () => bd.remove();
+    bd.addEventListener('click', (e) => {
+      if (e.target === bd) close();
+    });
+    bd.querySelector('#bk-close')!.addEventListener('click', close);
+    this.modalSlot.appendChild(bd);
+  }
+
+  /**
+   * Bulletproof multi-touch controller for mobile glass screens:
+   * - Evaluates ALL active TouchEvent fingers simultaneously (Android Chrome never cancels thumb 1 when thumb 2 taps!)
+   * - Adds +14px forgiving hit padding around each button and allows smooth thumb sliding between ◀ and ▶
+   * - Keeps mouse click/hold support for desktop testing
+   */
+  private bindMultiTouchControls(
+    container: HTMLElement,
+    btns: {
+      leftBtn: HTMLButtonElement;
+      rightBtn: HTMLButtonElement;
+      useBtn: HTMLButtonElement;
+      jumpBtn: HTMLButtonElement;
+    },
+    input: InputController
+  ): void {
+    let prevUse = false;
+    let usingTouch = false;
+
+    const hitPadded = (el: HTMLElement, x: number, y: number, pad = 14): boolean => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    };
+
+    const syncFromTouches = (e: TouchEvent) => {
+      usingTouch = true;
+      if (e.cancelable) e.preventDefault();
+      sfx.unlock();
+
+      let left = false;
+      let right = false;
+      let jump = false;
+      let use = false;
+
+      for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        const x = t.clientX;
+        const y = t.clientY;
+        const inL = hitPadded(btns.leftBtn, x, y, 12);
+        const inR = hitPadded(btns.rightBtn, x, y, 12);
+        if (inL && inR) {
+          // If thumb rests right on the seam between ◀ and ▶, pick whichever center is closer
+          const lr = btns.leftBtn.getBoundingClientRect();
+          const rr = btns.rightBtn.getBoundingClientRect();
+          const dl = Math.abs(x - (lr.left + lr.width / 2));
+          const dr = Math.abs(x - (rr.left + rr.width / 2));
+          if (dl <= dr) left = true;
+          else right = true;
+        } else if (inL) {
+          left = true;
+        } else if (inR) {
+          right = true;
+        }
+
+        if (hitPadded(btns.jumpBtn, x, y, 16)) jump = true;
+        if (hitPadded(btns.useBtn, x, y, 14)) use = true;
+      }
+
+      btns.leftBtn.classList.toggle('pressed', left);
+      btns.rightBtn.classList.toggle('pressed', right);
+      btns.jumpBtn.classList.toggle('pressed', jump);
+      btns.useBtn.classList.toggle('pressed', use);
+
+      input.setTouch({
+        left,
+        right,
+        jumpHeld: jump,
+        useJustPressed: use && !prevUse
+      });
+      prevUse = use;
+    };
+
+    container.addEventListener('touchstart', syncFromTouches, { passive: false });
+    container.addEventListener('touchmove', syncFromTouches, { passive: false });
+    container.addEventListener('touchend', syncFromTouches, { passive: false });
+    container.addEventListener('touchcancel', syncFromTouches, { passive: false });
+
+    // Clean mouse fallback for non-touch desktop clicks on buttons
+    const wireMouseHold = (btn: HTMLButtonElement, onChange: (down: boolean) => void) => {
+      btn.addEventListener('mousedown', (e) => {
+        if (usingTouch) return;
+        e.preventDefault();
+        sfx.unlock();
+        btn.classList.add('pressed');
+        onChange(true);
+      });
+      const up = () => {
+        if (usingTouch) return;
+        btn.classList.remove('pressed');
+        onChange(false);
+      };
+      btn.addEventListener('mouseup', up);
+      btn.addEventListener('mouseleave', up);
+    };
+
+    wireMouseHold(btns.leftBtn, (d) => input.setTouch({ left: d }));
+    wireMouseHold(btns.rightBtn, (d) => input.setTouch({ right: d }));
+    wireMouseHold(btns.jumpBtn, (d) => input.setTouch({ jumpHeld: d }));
+    btns.useBtn.addEventListener('mousedown', (e) => {
+      if (usingTouch) return;
+      e.preventDefault();
+      sfx.unlock();
+      btns.useBtn.classList.add('pressed');
+      input.setTouch({ useJustPressed: true });
+    });
+    const clearUseMouse = () => {
+      if (usingTouch) return;
+      btns.useBtn.classList.remove('pressed');
+    };
+    btns.useBtn.addEventListener('mouseup', clearUseMouse);
+    btns.useBtn.addEventListener('mouseleave', clearUseMouse);
+  }
+
+  private wireMuteButton(btn: HTMLButtonElement): void {
+    const sync = () => {
+      btn.textContent = sfx.isMuted() ? '🔇' : '🔊';
+      btn.title = sfx.isMuted() ? 'Activar audio' : 'Silenciar audio';
+    };
+    sync();
+    btn.addEventListener('click', () => {
+      sfx.toggleMute();
+      sync();
+    });
+  }
+
+  private wireFullscreenButton(btn: HTMLButtonElement): void {
+    if (!document.fullscreenEnabled) {
+      btn.style.display = 'none';
+      return;
+    }
+    btn.addEventListener('click', () => {
+      sfx.unlock();
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+  }
+}
+
+export const overlay = new OverlayManager();

@@ -1,0 +1,321 @@
+import Phaser from 'phaser';
+
+function createPixelCanvas(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D) => void
+): void {
+  if (scene.textures.exists(key)) return;
+  const tex = scene.textures.createCanvas(key, width, height);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  ctx.imageSmoothingEnabled = false;
+  draw(ctx);
+  tex.refresh();
+}
+
+/**
+ * Chunky, expressive 20x23 student silhouette (~12.8% of 180px height!)
+ * Band 4 Value Rules: 1px crisp dark structural outline + high-contrast warm backpack + cobalt jacket + glowing visor.
+ */
+function drawStudentSprite(
+  ctx: CanvasRenderingContext2D,
+  legStep: number,
+  bobY: number,
+  carrying: boolean,
+  visorHex = '#38bdf8'
+): void {
+  ctx.clearRect(0, 0, 20, 23);
+
+  const b = bobY;
+
+  // 1px dark structural outline silhouette pass
+  ctx.fillStyle = '#0f172a';
+  // Backpack outline
+  ctx.fillRect(1, 8 + b, 6, 9);
+  // Head/hood outline
+  ctx.fillRect(5, 1 + b, 10, 9);
+  // Torso outline
+  ctx.fillRect(5, 9 + b, 10, 8);
+  // Legs outline
+  const lY = 16 + Math.max(0, legStep);
+  const rY = 16 + Math.max(0, -legStep);
+  ctx.fillRect(5, lY, 4, 23 - lY);
+  ctx.fillRect(11, rY, 4, 23 - rY);
+
+  // Warm amber excursion backpack (advances visually — warm Band 4 accent!)
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(2, 9 + b, 4, 7);
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(2, 9 + b, 3, 4);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(3, 10 + b, 1, 2);
+
+  // Legs & crisp white sneakers
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(6, lY, 2, Math.max(1, 21 - lY));
+  ctx.fillRect(12, rY, 2, Math.max(1, 21 - rY));
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(6, 21, 3, 1);
+  ctx.fillRect(12, 21, 3, 1);
+
+  // Cobalt school excursion jacket with crisp white stripe
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(6, 10 + b, 8, 6);
+  ctx.fillStyle = '#3b82f6';
+  ctx.fillRect(6, 10 + b, 4, 5);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(7, 11 + b, 6, 1);
+
+  // Arms (clearly extended forward when carrying a crate)
+  if (carrying) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(14, 9 + b, 6, 4);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(14, 10 + b, 4, 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(17, 10 + b, 2, 2);
+  } else {
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(13, 12 + b, 2, 3);
+  }
+
+  // Minimalist hood / head (strong rim light on top)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(6, 2 + b, 8, 7);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(7, 2 + b, 6, 2);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(7, 2 + b, 4, 1);
+
+  // Luminous sensor visor
+  ctx.fillStyle = visorHex;
+  ctx.fillRect(9, 4 + b, 5, 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(12, 4 + b, 2, 1);
+}
+
+export function generateProceduralTextures(scene: Phaser.Scene): void {
+  // Earth visor frames (20x23)
+  createPixelCanvas(scene, 'player_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#38bdf8'));
+  createPixelCanvas(scene, 'player_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#38bdf8'));
+  createPixelCanvas(scene, 'player_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#38bdf8'));
+  createPixelCanvas(scene, 'player_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#38bdf8'));
+  createPixelCanvas(scene, 'player_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#38bdf8'));
+  createPixelCanvas(scene, 'player_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#38bdf8'));
+  createPixelCanvas(scene, 'player_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#38bdf8'));
+
+  // Moon visor frames (warm gold sensor visor)
+  createPixelCanvas(scene, 'player_moon_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#fbbf24'));
+  createPixelCanvas(scene, 'player_moon_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#fbbf24'));
+
+  // STRICTLY NEUTRAL IDENTICAL CRATE (24x24 — ~13.3% of 180px height!)
+  // Band 4 Value Separation: bright ivory-slate scientific casing + crisp 1px #0f172a outline.
+  // 100% identical across all density and mass crates — zero material clues!
+  createPixelCanvas(scene, 'neutral_crate', 24, 24, (ctx) => {
+    // 1px dark structural outline
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 24, 24);
+    // Bright outer rim
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(1, 1, 22, 22);
+    // Inner face
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(2, 2, 20, 20);
+    // Top-left sunlit bevel & bottom-right shadow bevel
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(2, 2, 19, 1);
+    ctx.fillRect(2, 2, 1, 19);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(2, 21, 20, 1);
+    ctx.fillRect(21, 2, 1, 20);
+    // Recessed neutral lab panel
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(4, 4, 16, 16);
+    ctx.fillStyle = '#dbe4f0';
+    ctx.fillRect(5, 5, 14, 14);
+    // Central instrument calibration stripe
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(4, 10, 16, 4);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(7, 11, 10, 2);
+    // Four symmetrical rivets
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(4, 4, 2, 2);
+    ctx.fillRect(18, 4, 2, 2);
+    ctx.fillRect(4, 18, 2, 2);
+    ctx.fillRect(18, 18, 2, 2);
+  });
+
+  // STRICTLY NEUTRAL IDENTICAL FORCE CAPSULE (26x16)
+  // High-contrast Band 4 ivory-slate module + 1px dark outline + amber coupler tip.
+  createPixelCanvas(scene, 'neutral_capsule', 26, 16, (ctx) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1, 0, 22, 16);
+    ctx.fillRect(0, 1, 24, 14);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(2, 1, 20, 14);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(3, 3, 18, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(3, 2, 17, 1);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(3, 13, 18, 1);
+    // Neutral central coupler band
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(8, 4, 8, 8);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(10, 6, 4, 4);
+    // Right-pointing directional coupler nozzle
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(22, 3, 4, 10);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(22, 4, 3, 8);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(23, 5, 2, 6);
+  });
+
+  // Dock retrieval winch (20x26)
+  createPixelCanvas(scene, 'dock_winch', 20, 26, (ctx) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(3, 3, 5, 23);
+    ctx.fillRect(3, 3, 13, 5);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(4, 4, 3, 22);
+    ctx.fillRect(4, 4, 11, 3);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(5, 5, 9, 1);
+    // Reel drum
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1, 11, 9, 8);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(2, 12, 7, 6);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(3, 13, 3, 2);
+    // Hook
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(14, 7, 1, 7);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(13, 14, 3, 2);
+    ctx.fillRect(15, 16, 2, 2);
+  });
+
+  // Excursion Bus — Rosario Línea K scientific homage (96x42)
+  createPixelCanvas(scene, 'bus_k', 96, 42, (ctx) => {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(18, 1, 1, 10);
+    ctx.fillRect(28, 3, 1, 8);
+    ctx.fillRect(44, 5, 16, 1);
+    ctx.fillRect(58, 2, 2, 4);
+    ctx.fillStyle = '#06b6d4';
+    ctx.fillRect(17, 0, 3, 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(27, 2, 3, 2);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(58, 1, 2, 1);
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(12, 9, 60, 2);
+    ctx.fillRect(16, 11, 2, 2);
+    ctx.fillRect(66, 11, 2, 2);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(4, 12, 88, 24);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(5, 13, 86, 10);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(5, 23, 86, 5);
+    ctx.fillStyle = '#fcd34d';
+    ctx.fillRect(6, 23, 84, 1);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(5, 28, 86, 3);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(4, 31, 88, 5);
+
+    for (const x of [10, 24, 38, 52, 66]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, 15, 11, 7);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x + 1, 16, 9, 5);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(x + 1, 16, 3, 2);
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(80, 14, 10, 9);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(81, 15, 8, 7);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(82, 15, 3, 3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(81, 13, 7, 1);
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(66, 24, 11, 11);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(68, 25, 3, 5);
+    ctx.fillRect(72, 25, 3, 5);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(89, 26, 3, 4);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(3, 26, 2, 4);
+
+    for (const wx of [22, 72]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx - 5, 32, 12, 10);
+      ctx.fillRect(wx - 6, 33, 14, 8);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(wx - 2, 35, 6, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(wx, 36, 2, 2);
+    }
+  });
+
+  // Soft radial light cookie (128x128)
+  createPixelCanvas(scene, 'light_radial', 128, 128, (ctx) => {
+    const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.3, 'rgba(255,255,255,0.52)');
+    grad.addColorStop(0.68, 'rgba(255,255,255,0.14)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+
+  // Soft sunbeam / skylight cone (96x96)
+  createPixelCanvas(scene, 'light_cone', 96, 96, (ctx) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(32, 0);
+    ctx.lineTo(64, 0);
+    ctx.lineTo(94, 96);
+    ctx.lineTo(2, 96);
+    ctx.closePath();
+    ctx.clip();
+
+    const grad = ctx.createLinearGradient(48, 0, 48, 96);
+    grad.addColorStop(0, 'rgba(255,255,255,0.65)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 96, 96);
+    ctx.restore();
+  });
+
+  createPixelCanvas(scene, 'px_1', 1, 1, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1, 1);
+  });
+  createPixelCanvas(scene, 'px_2', 2, 2, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 2, 2);
+  });
+}

@@ -1,0 +1,767 @@
+:root {
+  --bg-deep: #0b1324;
+  --bg-panel: rgba(15, 23, 42, 0.88);
+  --border: rgba(164, 196, 240, 0.28);
+  --border-strong: rgba(56, 189, 248, 0.65);
+  --text: #f3f7ff;
+  --text-muted: #b0c4e2;
+  --cyan: #38bdf8;
+  --amber: #fbbf24;
+  --mint: #34d399;
+  --coral: #fb7185;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 15%, #1e3154 0%, #0d1629 75%);
+  color: var(--text);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* =========================================================
+   HORIZONTAL-FIRST 16:9 APP SHELL (Desktop + Mobile Landscape)
+   ========================================================= */
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+#stage-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+#stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  background: #38bdf8;
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(164, 196, 240, 0.22);
+  overflow: hidden;
+}
+
+#game-root {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#game-root canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* =========================================================
+   CRISP WORLD LABELS (High-contrast pills over bright daylight world)
+   ========================================================= */
+#world-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 8;
+}
+
+.world-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 1.55vw, 13.5px);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(226, 232, 240, 0.8);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.world-label.crate {
+  border-color: rgba(241, 245, 249, 0.88);
+  color: #ffffff;
+}
+
+.world-label.active {
+  background: #0c4a6e;
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+.world-label.accent {
+  background: rgba(12, 34, 62, 0.92);
+  border-color: var(--cyan);
+  color: #bae6fd;
+}
+
+.world-label.vector {
+  background: rgba(54, 30, 6, 0.94);
+  border-color: var(--amber);
+  color: #fef08a;
+}
+
+.world-label.ok {
+  background: #064e3b;
+  border-color: #6ee7b7;
+  color: #d1fae5;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+}
+
+.world-label.warn {
+  background: #7f1d1d;
+  border-color: #fda4af;
+  color: #ffe4e6;
+  box-shadow: 0 0 10px rgba(251, 113, 133, 0.45);
+}
+
+.world-label.dim {
+  background: rgba(15, 23, 42, 0.84);
+  border-color: rgba(148, 179, 226, 0.52);
+  color: #e2e8f0;
+  font-size: clamp(9px, 1.3vw, 11.5px);
+}
+
+/* =========================================================
+   HUD TOP BAR (Overlaid cleanly at top)
+   ========================================================= */
+#hud-top-slot {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+.hud-bar {
+  width: min(100%, 960px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  font-size: clamp(11px, 1.5vw, 13.5px);
+  font-weight: 700;
+  min-width: 0;
+}
+
+.hud-badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+  flex-shrink: 0;
+}
+
+.hud-badge .badge-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-actions {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.08s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.hud-btn:hover {
+  border-color: var(--border-strong);
+  background: rgba(30, 48, 82, 0.95);
+}
+
+.hud-btn:active {
+  transform: scale(0.95);
+}
+
+.hud-btn.accent {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: var(--amber);
+}
+
+.hud-btn.primary {
+  border-color: rgba(56, 189, 248, 0.65);
+  color: var(--cyan);
+}
+
+.hud-btn.mint {
+  background: rgba(16, 120, 82, 0.95);
+  border-color: var(--mint);
+  color: #ecfdf5;
+}
+
+/* =========================================================
+   BOTTOM DECK (Overlaid controls & Hub panel in horizontal)
+   ========================================================= */
+#deck-slot {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Handy Radio Bar — floats cleanly near top-center so it never hides floor crates/capsules */
+.radio-bar {
+  pointer-events: auto;
+  position: fixed;
+  top: max(48px, calc(env(safe-area-inset-top) + 42px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 660px);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.93);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(8px);
+}
+
+.radio-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.radio-text {
+  flex: 1;
+  font-size: clamp(11.5px, 1.5vw, 13px);
+  line-height: 1.3;
+  color: #eef5ff;
+}
+
+.radio-close {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--cyan);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Tactile Horizontal Touch Controls (generous thumb targets + zero touch-cancel) */
+.touch-controls {
+  width: min(100%, 980px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  touch-action: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) {
+  .touch-controls {
+    display: none;
+  }
+}
+
+.dpad-group {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.32);
+  touch-action: none;
+}
+
+.dpad-btn {
+  width: 72px;
+  height: 68px;
+  border-radius: 16px;
+  border: 2px solid rgba(226, 232, 240, 0.5);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.dpad-btn.pressed {
+  transform: scale(0.94);
+  background: rgba(14, 165, 233, 0.65);
+  border-color: #bae6fd;
+}
+
+.ab-group {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 12px 10px 6px;
+  touch-action: none;
+}
+
+.ab-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  font-size: 21px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.42);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.ab-btn span {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+}
+
+.ab-btn.use {
+  background: rgba(217, 119, 6, 0.82);
+  border-color: #fde68a;
+  margin-bottom: -2px;
+}
+
+.ab-btn.jump {
+  background: rgba(2, 132, 199, 0.86);
+  border-color: #bae6fd;
+  margin-bottom: 10px;
+}
+
+.ab-btn.pressed {
+  transform: scale(0.92);
+}
+
+.pc-hint {
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 179, 226, 0.25);
+  color: #dbe8ff;
+  font-size: 11.5px;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .pc-hint {
+    display: none;
+  }
+}
+
+/* =========================================================
+   HUB PANEL (3 cards side-by-side + 10 stops over bottom road)
+   ========================================================= */
+.hub-panel {
+  pointer-events: auto;
+  width: min(100%, 840px);
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(164, 196, 240, 0.3);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.hub-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hub-subhead strong {
+  color: var(--amber);
+}
+
+.hub-rooms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.room-card {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 179, 226, 0.32);
+  background: rgba(24, 39, 68, 0.9);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: transform 0.08s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.room-card:hover {
+  border-color: var(--cyan);
+  background: rgba(30, 52, 92, 0.96);
+  transform: translateY(-1px);
+}
+
+.room-card.done {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(14, 54, 46, 0.9);
+}
+
+.rc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--cyan);
+}
+
+.room-card.done .rc-top {
+  color: var(--mint);
+}
+
+.rc-name {
+  font-size: clamp(12px, 1.5vw, 13.5px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.rc-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hub-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.stop-pill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 179, 226, 0.18);
+  color: #93a8c9;
+}
+
+.stop-pill.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.68);
+  color: var(--amber);
+}
+
+/* =========================================================
+   MODALS (Cuadernillo (?) & Room Complete Law Card)
+   ========================================================= */
+#modal-slot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.modal-backdrop {
+  pointer-events: auto;
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 14, 28, 0.72);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: min(100%, 440px);
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #131e36;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-card.complete {
+  border-color: rgba(52, 211, 153, 0.7);
+}
+
+.modal-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.modal-card.complete .modal-kicker {
+  color: var(--mint);
+}
+
+.modal-card h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.modal-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e6efff;
+}
+
+.modal-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* =========================================================
+   PORTRAIT FALLBACK (Clean playable layout if phone is held vertically)
+   ========================================================= */
+@media (orientation: portrait) and (max-width: 900px) {
+  #app {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    background: #111a2d;
+  }
+
+  #hud-top-slot {
+    position: static;
+    padding: 8px 10px 6px;
+    background: #0f172a;
+    border-bottom: 1px solid rgba(148, 179, 226, 0.16);
+    pointer-events: auto;
+  }
+
+  #stage-frame {
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+    background: #0b1222;
+  }
+
+  #stage {
+    width: 100vw;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  }
+
+  .world-label {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+
+  .radio-bar {
+    position: static;
+    transform: none;
+    width: 100%;
+  }
+
+  #deck-slot {
+    position: static;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    padding: 12px 14px max(16px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #162138 0%, #101829 100%);
+    pointer-events: auto;
+    justify-content: space-between;
+    overflow-y: auto;
+  }
+
+  .touch-controls {
+    display: flex;
+    width: 100%;
+    margin-top: auto;
+  }
+
+  .dpad-btn {
+    width: 64px;
+    height: 62px;
+    background: rgba(30, 46, 78, 0.92);
+  }
+
+  .ab-btn {
+    width: 64px;
+    height: 64px;
+  }
+
+  .hub-panel {
+    width: 100%;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .hub-rooms {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact landscape phones */
+@media (orientation: landscape) and (max-height: 440px) {
+  .hud-btn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .hud-badge {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+
+  .radio-bar {
+    top: 42px;
+    padding: 5px 9px;
+  }
+
+  .dpad-btn {
+    width: 68px;
+    height: 64px;
+    font-size: 24px;
+  }
+
+  .ab-btn {
+    width: 66px;
+    height: 66px;
+    font-size: 20px;
+  }
+
+  .hub-panel {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .room-card {
+    padding: 6px 8px;
+  }
+
+  .world-label {
+    font-size: 9.5px;
+    padding: 1.5px 5px;
+  }
+}
