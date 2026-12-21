@@ -98,63 +98,110 @@ body {
 .world-label {
   position: absolute;
   transform: translate(-50%, -50%);
-  padding: 2px 6px;
+  padding: 3px 7px;
   border-radius: 5px;
   font-family: var(--font-mono);
-  font-size: clamp(10px, 1.55vw, 13.5px);
+  font-size: clamp(10px, 1.45vw, 13px);
   font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1.5px solid rgba(226, 232, 240, 0.8);
+  font-variant-numeric: tabular-nums;
+  background: rgba(11, 18, 32, 0.94);
+  border: 1.5px solid rgba(226, 232, 240, 0.75);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
-  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
+/* FAMILY 1: Manipulable objects (neutral crates & force capsules) — high-contrast lab tag with pointer */
 .world-label.crate {
-  border-color: rgba(241, 245, 249, 0.88);
-  color: #ffffff;
+  padding: 3px 8px;
+  font-size: clamp(11px, 1.75vw, 15px);
+  background: #fffdf7;
+  border: 2px solid #0f172a;
+  color: #0f172a;
+  box-shadow: 0 2px 0 rgba(15, 23, 42, 0.55), 0 4px 10px rgba(0, 0, 0, 0.35);
+  z-index: 4;
+}
+
+.world-label.crate::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid #0f172a;
+}
+
+.world-label.crate::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 2px);
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #fffdf7;
 }
 
 .world-label.active {
-  background: #0c4a6e;
-  border-color: #7dd3fc;
-  color: #f0f9ff;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  padding: 3px 8px;
+  font-size: clamp(11px, 1.75vw, 15px);
+  background: #e0f2fe;
+  border: 2px solid #0284c7;
+  color: #0c4a6e;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32), 0 3px 10px rgba(2, 132, 199, 0.42);
+  z-index: 6;
 }
 
+/* FAMILY 2: Technical instruments & environment readouts (dark LCD gauge style) */
 .world-label.accent {
-  background: rgba(12, 34, 62, 0.92);
-  border-color: var(--cyan);
-  color: #bae6fd;
+  border-radius: 4px;
+  background: rgba(11, 18, 32, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.78);
+  border-left: 4px solid var(--cyan);
+  color: #e0f2fe;
 }
 
 .world-label.vector {
-  background: rgba(54, 30, 6, 0.94);
-  border-color: var(--amber);
+  border-radius: 4px;
+  background: rgba(24, 16, 6, 0.95);
+  border: 1.5px solid rgba(251, 191, 36, 0.85);
+  border-left: 4px solid var(--amber);
   color: #fef08a;
 }
 
 .world-label.ok {
-  background: #064e3b;
-  border-color: #6ee7b7;
+  border-radius: 4px;
+  background: rgba(6, 52, 39, 0.96);
+  border: 1.5px solid #34d399;
+  border-left: 4px solid #34d399;
   color: #d1fae5;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.4);
 }
 
 .world-label.warn {
-  background: #7f1d1d;
-  border-color: #fda4af;
+  border-radius: 4px;
+  background: rgba(88, 18, 26, 0.96);
+  border: 1.5px solid #fb7185;
+  border-left: 4px solid #fb7185;
   color: #ffe4e6;
-  box-shadow: 0 0 10px rgba(251, 113, 133, 0.45);
+  box-shadow: 0 0 10px rgba(251, 113, 133, 0.4);
 }
 
+/* FAMILY 3: Secondary place / context signs (low visual competition) */
 .world-label.dim {
-  background: rgba(15, 23, 42, 0.84);
-  border-color: rgba(148, 179, 226, 0.52);
-  color: #e2e8f0;
-  font-size: clamp(9px, 1.3vw, 11.5px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.66);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: clamp(8.5px, 1.15vw, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: none;
 }
 
 /* =========================================================
