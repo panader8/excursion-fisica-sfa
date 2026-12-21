@@ -21,6 +21,7 @@ export interface WorldLabelHandle {
   /** Set position directly in screen/virtual coordinates (0..VIRTUAL_WIDTH, 0..VIRTUAL_HEIGHT) */
   setPos: (screenX: number, screenY: number) => void;
   setVariant: (variant: LabelVariant) => void;
+  setFocused: (focused: boolean) => void;
   setVisible: (visible: boolean) => void;
   setOnClick: (handler: (() => void) | null) => void;
   destroy: () => void;
@@ -62,13 +63,28 @@ class OverlayManager {
   ): WorldLabelHandle {
     const el = document.createElement('div');
     el.className = `world-label ${variant}`;
-    el.textContent = text;
+    const textSpan = document.createElement('span');
+    textSpan.className = 'label-text';
+    textSpan.textContent = text;
+    const promptSpan = document.createElement('span');
+    promptSpan.className = 'label-prompt';
+    promptSpan.setAttribute('aria-hidden', 'true');
+    el.append(textSpan, promptSpan);
     el.style.left = `${(x / VIRTUAL_WIDTH) * 100}%`;
     el.style.top = `${(y / VIRTUAL_HEIGHT) * 100}%`;
     this.labelsRoot.appendChild(el);
 
     let visibleFlag = true;
+    let currentVariant: LabelVariant = variant;
+    let focusedFlag = false;
     let clickHandler: (() => void) | null = null;
+
+    const syncClass = () => {
+      const cls = focusedFlag
+        ? `world-label ${currentVariant} is-focused`
+        : `world-label ${currentVariant}`;
+      if (el.className !== cls) el.className = cls;
+    };
 
     const applyScreenPos = (sx: number, sy: number) => {
       const inView =
@@ -77,7 +93,7 @@ class OverlayManager {
         sx <= VIRTUAL_WIDTH + 40 &&
         sy >= -20 &&
         sy <= VIRTUAL_HEIGHT + 20;
-      el.style.display = inView ? 'block' : 'none';
+      el.style.display = inView ? 'inline-flex' : 'none';
       if (!inView) return;
       // Follow true world projection smoothly so labels glide cleanly without edge-clipping jumps
       const edgeFade =
@@ -103,7 +119,7 @@ class OverlayManager {
     return {
       el,
       setText(next: string) {
-        if (el.textContent !== next) el.textContent = next;
+        if (textSpan.textContent !== next) textSpan.textContent = next;
       },
       setWorldPos(worldX: number, worldY: number, camera?: Phaser.Cameras.Scene2D.Camera) {
         const sx = camera ? worldX - camera.scrollX : worldX;
@@ -114,12 +130,20 @@ class OverlayManager {
         applyScreenPos(screenX, screenY);
       },
       setVariant(next: LabelVariant) {
-        const cls = `world-label ${next}`;
-        if (el.className !== cls) el.className = cls;
+        if (currentVariant !== next) {
+          currentVariant = next;
+          syncClass();
+        }
+      },
+      setFocused(focused: boolean) {
+        if (focusedFlag !== focused) {
+          focusedFlag = focused;
+          syncClass();
+        }
       },
       setVisible(visible: boolean) {
         visibleFlag = visible;
-        el.style.display = visible ? 'block' : 'none';
+        el.style.display = visible ? 'inline-flex' : 'none';
       },
       setOnClick(handler: (() => void) | null) {
         clickHandler = handler;

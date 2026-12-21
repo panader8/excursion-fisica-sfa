@@ -422,6 +422,7 @@ export class Room11DensityScene extends BaseRoomScene {
         c.shadow.setVisible(false);
         c.colliderBody.enable = false;
         c.label.setVariant('active');
+        c.label.setFocused(false);
         c.label.setWorldPos(c.sprite.x, c.sprite.y - 20, cam);
         continue;
       }
@@ -514,6 +515,7 @@ export class Room11DensityScene extends BaseRoomScene {
             ? 'active'
             : 'crate'
       );
+      c.label.setFocused(isFocused);
     }
 
     if (winchFocused) {
@@ -522,6 +524,7 @@ export class Room11DensityScene extends BaseRoomScene {
     this.winchLabel.setVisible(anyInWater && !this.roomDone);
     this.winchLabel.setWorldPos(WINCH_X + 6, DOCK_Y - 46, cam);
     this.winchLabel.setVariant(winchFocused ? 'active' : 'dim');
+    this.winchLabel.setFocused(winchFocused);
 
     // Luminous causal conduit cable from submerged switch -> right canal wall -> exit gate
     this.drawCausalCable(

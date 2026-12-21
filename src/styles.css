@@ -97,7 +97,10 @@ body {
 
 .world-label {
   position: absolute;
-  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-50%, -50%) scale(1);
   padding: 3px 7px;
   border-radius: 5px;
   font-family: var(--font-mono);
@@ -110,7 +113,88 @@ body {
   border: 1.5px solid rgba(226, 232, 240, 0.75);
   color: #ffffff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
-  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.world-label .label-prompt {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fde68a;
+  border: 1px solid #f59e0b;
+  font-size: 0.78em;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.world-label .label-prompt::before {
+  content: 'E';
+}
+
+@media (pointer: coarse) {
+  .world-label .label-prompt::before {
+    content: '✋';
+  }
+}
+
+/* OPTION 2: Dynamic proximity focus — smooth zoom, subtle pulse & action chip */
+@keyframes labelFocusPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(251, 191, 36, 0.78),
+      0 4px 14px rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(56, 189, 248, 0.75),
+      0 4px 18px rgba(56, 189, 248, 0.52);
+  }
+}
+
+.world-label.is-focused {
+  transform: translate(-50%, -50%) scale(1.13);
+  border-color: #f59e0b;
+  z-index: 9;
+  animation: labelFocusPulse 1.35s ease-in-out infinite;
+}
+
+.world-label.is-focused .label-prompt {
+  display: inline-flex;
+}
+
+.world-label.crate.is-focused::before,
+.world-label.active.is-focused::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid #f59e0b;
+}
+
+.world-label.active.is-focused::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 2px);
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #e0f2fe;
 }
 
 /* FAMILY 1: Manipulable objects (neutral crates & force capsules) — high-contrast lab tag with pointer */

@@ -545,16 +545,19 @@ export class Room13MoonScene extends BaseRoomScene {
         c.sprite.setPosition(anchor.x, anchor.y);
         c.shadow.setVisible(false);
         c.label.setVariant('active');
+        c.label.setFocused(false);
         c.label.setWorldPos(c.sprite.x, c.sprite.y - 20, cam);
       } else if (c.location === 'balance') {
         c.sprite.setPosition(rx, ry - 5);
         c.shadow.setVisible(false);
         c.label.setVariant(balanceOk ? 'ok' : 'crate');
+        c.label.setFocused(false);
         c.label.setWorldPos(rx, ry - 24, cam);
       } else if (c.location === 'dynamometer') {
         c.sprite.setPosition(DYNO_X, hookY + 12);
         c.shadow.setVisible(false);
         c.label.setVariant(dynoOk ? 'ok' : 'warn');
+        c.label.setFocused(false);
         c.label.setWorldPos(DYNO_X, hookY + 30, cam);
       } else {
         c.shadow.setVisible(true);
@@ -565,6 +568,7 @@ export class Room13MoonScene extends BaseRoomScene {
         }
         c.label.setWorldPos(c.sprite.x, c.sprite.y - 22, cam);
         c.label.setVariant(isFocused ? 'active' : 'crate');
+        c.label.setFocused(isFocused);
       }
     }
 

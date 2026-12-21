@@ -340,7 +340,9 @@ export class Room12VectorsScene extends BaseRoomScene {
             : this.cartX + (slot - (attachedCount - 1) / 2) * 44;
         c.label.setWorldPos(spreadX, RAIL_Y + 17, cam);
         c.label.setVariant('active');
-        if (focusedCapsule === c) {
+        const isFocusedAttached = focusedCapsule === c;
+        c.label.setFocused(isFocusedAttached);
+        if (isFocusedAttached) {
           this.drawFocusBracket(c.sprite.x, c.sprite.y, 26, 16, 0xfbbf24);
         }
         slot++;
@@ -354,6 +356,7 @@ export class Room12VectorsScene extends BaseRoomScene {
         }
         c.label.setWorldPos(c.homeX, c.homeY - 19, cam);
         c.label.setVariant(isFocused ? 'active' : 'crate');
+        c.label.setFocused(isFocused);
       }
     }
 
