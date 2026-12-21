@@ -6,8 +6,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#080e1c" />
+    <meta name="theme-color" content="#0b1324" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>Excursión Física — 2do Año SFA</title>
   </head>
   <body>
@@ -22,6 +25,16 @@
       </main>
       <section id="deck-slot"></section>
       <div id="modal-slot"></div>
+    </div>
+    <div id="rotate-overlay" role="dialog" aria-live="polite" aria-label="Girá el celular a horizontal">
+      <div class="rotate-card">
+        <div class="rotate-phone" aria-hidden="true"></div>
+        <h2>Girá el celular</h2>
+        <p>Excursión Física se juega en <strong>modo horizontal</strong>.</p>
+        <button id="btn-rotate-fs" class="rotate-btn" type="button">
+          ⛶ Girar y pantalla completa
+        </button>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

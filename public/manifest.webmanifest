@@ -1,0 +1,9 @@
+{
+  "name": "Excursión Física — 2do Año SFA",
+  "short_name": "Excursión Física",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1324",
+  "theme_color": "#0b1324"
+}

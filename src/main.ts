@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './styles.css';
 import { PHYSICS, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from './core/config';
+import { initMobileLandscapeBehavior } from './core/fullscreen';
 import { BootScene } from './scenes/BootScene';
 import { HubScene } from './scenes/HubScene';
 import { Room11DensityScene } from './scenes/Room11DensityScene';
@@ -39,3 +40,4 @@ const gameConfig: Phaser.Types.Core.GameConfig = {
 };
 
 new Phaser.Game(gameConfig);
+initMobileLandscapeBehavior();
