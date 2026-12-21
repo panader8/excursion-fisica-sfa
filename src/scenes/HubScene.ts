@@ -144,16 +144,29 @@ export class HubScene extends Phaser.Scene {
     road.fillRect(91, 71, 2, 1.5);
     road.fillRect(91, 73.5, 2, 1.5);
 
-    // BAND 4: Hero Excursion Bus (Línea K) + chunky Student with contact shadows
-    this.add.ellipse(174, 114, 82, 6, 0x0f172a, 0.35).setDepth(10);
-    this.bus = this.add.image(174, 94, 'bus_k').setDepth(12);
+    // Overhead trolleybus catenary wires & support masts (classic Rosario Línea K detail!)
+    const catenary = this.add.graphics().setDepth(9);
+    catenary.fillStyle(0x475569, 0.85);
+    for (const mx of [48, 286]) {
+      catenary.fillRect(mx, 58, 2, 50);
+      catenary.fillRect(mx - 6, 62, 14, 1.5);
+    }
+    catenary.lineStyle(1, 0x334155, 0.8);
+    catenary.lineBetween(0, 64, VIRTUAL_WIDTH, 64);
+    catenary.lineStyle(1, 0x475569, 0.65);
+    catenary.lineBetween(0, 66, VIRTUAL_WIDTH, 66);
+
+    // BAND 4: Hero Línea K Electric Trolleybus (Movi Rosario) + chunky Student with contact shadows
+    this.add.ellipse(178, 114, 92, 6, 0x0f172a, 0.35).setDepth(10);
+    this.bus = this.add.image(178, 89, 'bus_k').setDepth(12);
     this.antennaLight = this.lighting.addLight({
-      x: 144,
-      y: 74,
-      color: 0x38bdf8,
-      radius: 22,
+      x: 146,
+      y: 64,
+      color: 0xfef08a,
+      radius: 16,
       alpha: 0.32,
-      flicker: 0.08,
+      flicker: 0.14,
+      flickerSpeed: 0.012,
       depth: 14
     });
 
@@ -172,9 +185,9 @@ export class HubScene extends Phaser.Scene {
 
   public update(time: number, delta: number): void {
     const dt = Math.min(delta, 50) / 1000;
-    const bob = Math.sin(time * 0.011) * 0.55;
-    this.bus.y = 94 + bob;
-    this.antennaLight.setPosition(144, 74 + bob);
+    const bob = Math.sin(time * 0.011) * 0.45;
+    this.bus.y = 89 + bob;
+    this.antennaLight.setPosition(146, 64);
 
     for (const c of this.clouds) {
       c.gfx.x += c.speed * dt;

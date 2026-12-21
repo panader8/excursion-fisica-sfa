@@ -25,7 +25,8 @@ function drawStudentSprite(
   legStep: number,
   bobY: number,
   carrying: boolean,
-  visorHex = '#38bdf8'
+  visorHex = '#38bdf8',
+  lunarHelmet = false
 ): void {
   ctx.clearRect(0, 0, 20, 23);
 
@@ -35,11 +36,16 @@ function drawStudentSprite(
   ctx.fillStyle = '#0f172a';
   // Backpack outline
   ctx.fillRect(1, 9 + b, 6, 8);
-  // Hair tuft & head outline (no helmet — expressive pixel hair silhouette!)
-  ctx.fillRect(5, 1 + b, 9, 3);
-  ctx.fillRect(12, 1 + b, 3, 3);
-  ctx.fillRect(4, 3 + b, 4, 5);
-  ctx.fillRect(5, 3 + b, 10, 7);
+  // Hair tuft & head outline (or space helmet dome outline on Moon)
+  if (lunarHelmet) {
+    ctx.fillRect(4, Math.max(0, b), 12, 10);
+    ctx.fillRect(3, 2 + b, 14, 7);
+  } else {
+    ctx.fillRect(5, 1 + b, 9, 3);
+    ctx.fillRect(12, 1 + b, 3, 3);
+    ctx.fillRect(4, 3 + b, 4, 5);
+    ctx.fillRect(5, 3 + b, 10, 7);
+  }
   // Torso outline
   ctx.fillRect(5, 9 + b, 10, 8);
   // Legs outline
@@ -78,14 +84,14 @@ function drawStudentSprite(
     ctx.fillRect(14, 9 + b, 6, 4);
     ctx.fillStyle = '#3b82f6';
     ctx.fillRect(14, 10 + b, 4, 2);
-    ctx.fillStyle = '#f2cba0';
+    ctx.fillStyle = lunarHelmet ? '#e2e8f0' : '#f2cba0';
     ctx.fillRect(17, 10 + b, 2, 2);
   } else {
     ctx.fillStyle = '#1e40af';
     ctx.fillRect(13, 12 + b, 2, 3);
   }
 
-  // Minimalist warm face (no cluttered tiny features)
+  // Minimalist warm face (visible both on Earth and inside clear lunar bubble helmet!)
   ctx.fillStyle = '#f2cba0';
   ctx.fillRect(8, 5 + b, 6, 4);
   ctx.fillStyle = '#d9aa7a';
@@ -97,42 +103,64 @@ function drawStudentSprite(
   ctx.fillRect(6, 2 + b, 7, 3);
   ctx.fillRect(11, 2 + b, 3, 2);
   ctx.fillRect(5, 4 + b, 3, 4);
-  // Hair highlight & depth
   ctx.fillStyle = '#94613b';
   ctx.fillRect(7, 2 + b, 4, 1);
   ctx.fillRect(6, 3 + b, 2, 1);
   ctx.fillStyle = '#3d2312';
   ctx.fillRect(5, 6 + b, 2, 2);
 
-  // Sleek glowing scientific visor / goggles (not a full helmet)
+  // Sleek glowing scientific visor / goggles
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(6, 5 + b, 3, 1); // goggle strap over hair
+  ctx.fillRect(6, 5 + b, 3, 1);
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(9, 4 + b, 6, 4); // goggle frame
+  ctx.fillRect(9, 4 + b, 6, 4);
   ctx.fillStyle = visorHex;
-  ctx.fillRect(10, 5 + b, 4, 2); // luminous visor lens
+  ctx.fillRect(10, 5 + b, 4, 2);
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(12, 5 + b, 2, 1); // crisp lens glint
+  ctx.fillRect(12, 5 + b, 2, 1);
+
+  // Transparent astronaut bubble helmet ONLY on the Moon!
+  if (lunarHelmet) {
+    const topY = Math.max(0, 1 + b);
+    // Soft translucent glass dome tint over hair & face
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+    ctx.fillRect(5, topY, 10, 8);
+    ctx.fillRect(4, 2 + b, 12, 6);
+    // Crisp light-cyan glass rim around dome
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(5, topY, 10, 1);
+    ctx.fillRect(4, 2 + b, 1, 6);
+    ctx.fillRect(15, 2 + b, 1, 6);
+    // Bright white curved glass specular highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6, topY + 1, 3, 1);
+    ctx.fillRect(5, topY + 2, 1, 2);
+    // Metallic space-suit collar seal ring
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(5, 9 + b, 10, 2);
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(6, 9 + b, 8, 1);
+  }
 }
 
 export function generateProceduralTextures(scene: Phaser.Scene): void {
-  // Earth visor frames (20x23)
-  createPixelCanvas(scene, 'player_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#38bdf8'));
-  createPixelCanvas(scene, 'player_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#38bdf8'));
-  createPixelCanvas(scene, 'player_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#38bdf8'));
-  createPixelCanvas(scene, 'player_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#38bdf8'));
-  createPixelCanvas(scene, 'player_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#38bdf8'));
-  createPixelCanvas(scene, 'player_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#38bdf8'));
-  createPixelCanvas(scene, 'player_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#38bdf8'));
+  // Earth frames (20x23 — expressive hair + cyan science goggles)
+  createPixelCanvas(scene, 'player_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#38bdf8', false));
+  createPixelCanvas(scene, 'player_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#38bdf8', false));
 
-  // Moon visor frames (warm gold sensor visor)
-  createPixelCanvas(scene, 'player_moon_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#fbbf24'));
-  createPixelCanvas(scene, 'player_moon_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#fbbf24'));
+  // Moon frames (20x23 — clear astronaut bubble helmet over hair + gold lunar visor!)
+  createPixelCanvas(scene, 'player_moon_idle_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, false, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_idle_1', 20, 23, (c) => drawStudentSprite(c, 0, 1, false, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_walk_0', 20, 23, (c) => drawStudentSprite(c, 2, 0, false, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_walk_1', 20, 23, (c) => drawStudentSprite(c, -2, 1, false, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_jump', 20, 23, (c) => drawStudentSprite(c, 2, -1, false, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_carry_0', 20, 23, (c) => drawStudentSprite(c, 0, 0, true, '#fbbf24', true));
+  createPixelCanvas(scene, 'player_moon_carry_1', 20, 23, (c) => drawStudentSprite(c, 2, 1, true, '#fbbf24', true));
 
   // STRICTLY NEUTRAL IDENTICAL CRATE (24x24 — ~13.3% of 180px height!)
   // Band 4 Value Separation: bright ivory-slate scientific casing + crisp 1px #0f172a outline.
@@ -225,75 +253,139 @@ export function generateProceduralTextures(scene: Phaser.Scene): void {
     ctx.fillRect(15, 16, 2, 2);
   });
 
-  // Excursion Bus — Rosario Línea K scientific homage (96x42)
-  createPixelCanvas(scene, 'bus_k', 96, 42, (ctx) => {
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(18, 1, 1, 10);
-    ctx.fillRect(28, 3, 1, 8);
-    ctx.fillRect(44, 5, 16, 1);
-    ctx.fillRect(58, 2, 2, 4);
-    ctx.fillStyle = '#06b6d4';
-    ctx.fillRect(17, 0, 3, 2);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(27, 2, 3, 2);
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(58, 1, 2, 1);
+  // Modern Rosario Línea K Electric Trolleybus — Movi Rosario (UNR/Inventu reconverted low-floor fleet, 108x52)
+  // Signature celeste Movi livery + continuous dark panoramic glass + roof A/C pod + dual angled trolley poles (lanzas)
+  createPixelCanvas(scene, 'bus_k', 108, 52, (ctx) => {
+    // 1. Dual angled trolleybus poles ("lanzas") extending up-left from roof base to catenary wires (y=0..18)
+    // Back pole
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(56, 17);
+    ctx.lineTo(18, 2);
+    ctx.stroke();
+    // Front pole (brighter highlight)
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(64, 17);
+    ctx.lineTo(26, 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(64, 17);
+    ctx.lineTo(26, 2);
+    ctx.stroke();
+    // Contact shoes touching catenary wires
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(16, 0, 4, 3);
+    ctx.fillRect(24, 0, 4, 3);
 
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(12, 9, 60, 2);
-    ctx.fillRect(16, 11, 2, 2);
-    ctx.fillRect(66, 11, 2, 2);
-
+    // 2. Roof trolley base + modern low-floor A/C pod + science antenna
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(4, 12, 88, 24);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(5, 13, 86, 10);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(5, 23, 86, 5);
-    ctx.fillStyle = '#fcd34d';
-    ctx.fillRect(6, 23, 84, 1);
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(5, 28, 86, 3);
+    ctx.fillRect(44, 14, 36, 6);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(45, 15, 34, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(46, 15, 32, 1);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(48, 17, 10, 2); // A/C vent
+    // Trolley retriever box at rear
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(4, 31, 88, 5);
+    ctx.fillRect(12, 17, 10, 3);
 
-    for (const x of [10, 24, 38, 52, 66]) {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(x, 15, 11, 7);
+    // 3. Main modern low-floor chassis outline (1px #0f172a)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(6, 19, 98, 26);
+    ctx.fillRect(102, 21, 3, 23); // sleek sloped front nose
+
+    // 4. Institutional Movi Rosario CELESTE livery + crisp white upper roof band
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(7, 20, 95, 3); // white roof trim
+    // Main Movi celeste body
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(7, 23, 96, 18);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(8, 33, 94, 4); // bright mid-body sheen
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(7, 38, 96, 3); // lower celeste shade
+    // White diagonal Movi wave stripe accent along side
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(10, 34, 34, 2);
+    ctx.fillRect(44, 33, 18, 2);
+    // Dark charcoal lower bumper & skirt
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(7, 41, 97, 3);
+
+    // 5. Continuous modern dark panoramic window band (characteristic of modern Movi fleet)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(9, 23, 93, 10);
+    // Individual tinted glass panes with crisp sky reflections
+    const panes = [11, 25, 39, 64, 78];
+    for (const px of panes) {
+      ctx.fillStyle = '#1e3a5f';
+      ctx.fillRect(px, 24, 12, 8);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(x + 1, 16, 9, 5);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(x + 1, 16, 3, 2);
+      ctx.fillRect(px + 1, 25, 10, 5);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(px + 1, 25, 3, 2);
     }
 
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(80, 14, 10, 9);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(81, 15, 8, 7);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(82, 15, 3, 3);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(81, 13, 7, 1);
-
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(66, 24, 11, 11);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillRect(68, 25, 3, 5);
-    ctx.fillRect(72, 25, 3, 5);
-
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(89, 26, 3, 4);
-    ctx.fillStyle = '#f43f5e';
-    ctx.fillRect(3, 26, 2, 4);
-
-    for (const wx of [22, 72]) {
+    // Middle & front low-floor wide double doors (glass down to floor!)
+    for (const dx of [53, 91]) {
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(wx - 5, 32, 12, 10);
-      ctx.fillRect(wx - 6, 33, 14, 8);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(wx - 2, 35, 6, 4);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(wx, 36, 2, 2);
+      ctx.fillRect(dx, 24, 9, 19);
+      ctx.fillStyle = '#1e3a5f';
+      ctx.fillRect(dx + 1, 25, 3, 16);
+      ctx.fillRect(dx + 5, 25, 3, 16);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(dx + 1, 25, 2, 7);
+      ctx.fillRect(dx + 5, 25, 2, 7);
+    }
+
+    // 6. Front panoramic windshield + bright amber LED "K" destination display
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(99, 22, 5, 12);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(100, 24, 3, 8);
+    // LED route box above windshield + pixel "K" on side display
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(93, 20, 9, 4);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(95, 21, 1, 2);
+    ctx.fillRect(96, 21, 2, 1);
+    ctx.fillRect(97, 22, 1, 1);
+    ctx.fillRect(99, 21, 2, 2); // amber LED glow
+
+    // Side "K" badge on celeste panel (unmistakable!)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(67, 34, 7, 6);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(68, 35, 1, 4);
+    ctx.fillRect(69, 36, 1, 2);
+    ctx.fillRect(70, 35, 1, 1);
+    ctx.fillRect(70, 38, 1, 1);
+    ctx.fillRect(71, 35, 1, 1);
+    ctx.fillRect(71, 38, 1, 1);
+
+    // 7. Headlight, taillight & rear bumper
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(102, 37, 3, 3);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(6, 36, 2, 4);
+
+    // 8. Low-floor wheels with wheel arches
+    for (const wx of [25, 81]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx - 6, 40, 14, 11);
+      ctx.fillRect(wx - 7, 42, 16, 8);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(wx - 3, 43, 8, 5);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(wx - 1, 44, 4, 3);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(wx, 45, 2, 1);
     }
   });
 
