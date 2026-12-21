@@ -142,12 +142,6 @@ body {
   content: 'E';
 }
 
-@media (pointer: coarse) {
-  .world-label .label-prompt::before {
-    content: '✋';
-  }
-}
-
 /* OPTION 2: Dynamic proximity focus — smooth zoom, subtle pulse & action chip */
 @keyframes labelFocusPulse {
   0%,
@@ -172,6 +166,12 @@ body {
 
 .world-label.is-focused .label-prompt {
   display: inline-flex;
+}
+
+@media (pointer: coarse) {
+  .world-label.is-focused .label-prompt {
+    display: none;
+  }
 }
 
 .world-label.crate.is-focused::before,
