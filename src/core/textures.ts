@@ -34,9 +34,12 @@ function drawStudentSprite(
   // 1px dark structural outline silhouette pass
   ctx.fillStyle = '#0f172a';
   // Backpack outline
-  ctx.fillRect(1, 8 + b, 6, 9);
-  // Head/hood outline
-  ctx.fillRect(5, 1 + b, 10, 9);
+  ctx.fillRect(1, 9 + b, 6, 8);
+  // Hair tuft & head outline (no helmet — expressive pixel hair silhouette!)
+  ctx.fillRect(5, 1 + b, 9, 3);
+  ctx.fillRect(12, 1 + b, 3, 3);
+  ctx.fillRect(4, 3 + b, 4, 5);
+  ctx.fillRect(5, 3 + b, 10, 7);
   // Torso outline
   ctx.fillRect(5, 9 + b, 10, 8);
   // Legs outline
@@ -47,9 +50,9 @@ function drawStudentSprite(
 
   // Warm amber excursion backpack (advances visually — warm Band 4 accent!)
   ctx.fillStyle = '#d97706';
-  ctx.fillRect(2, 9 + b, 4, 7);
+  ctx.fillRect(2, 10 + b, 4, 6);
   ctx.fillStyle = '#fbbf24';
-  ctx.fillRect(2, 9 + b, 3, 4);
+  ctx.fillRect(2, 10 + b, 3, 3);
   ctx.fillStyle = '#fef3c7';
   ctx.fillRect(3, 10 + b, 1, 2);
 
@@ -75,26 +78,41 @@ function drawStudentSprite(
     ctx.fillRect(14, 9 + b, 6, 4);
     ctx.fillStyle = '#3b82f6';
     ctx.fillRect(14, 10 + b, 4, 2);
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#f2cba0';
     ctx.fillRect(17, 10 + b, 2, 2);
   } else {
     ctx.fillStyle = '#1e40af';
     ctx.fillRect(13, 12 + b, 2, 3);
   }
 
-  // Minimalist hood / head (strong rim light on top)
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(6, 2 + b, 8, 7);
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(7, 2 + b, 6, 2);
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillRect(7, 2 + b, 4, 1);
+  // Minimalist warm face (no cluttered tiny features)
+  ctx.fillStyle = '#f2cba0';
+  ctx.fillRect(8, 5 + b, 6, 4);
+  ctx.fillStyle = '#d9aa7a';
+  ctx.fillRect(8, 8 + b, 5, 1);
+  ctx.fillRect(7, 6 + b, 1, 2);
 
-  // Luminous sensor visor
+  // Expressive chestnut pixel hair (crown + front bang tuft + back sweep)
+  ctx.fillStyle = '#5c371e';
+  ctx.fillRect(6, 2 + b, 7, 3);
+  ctx.fillRect(11, 2 + b, 3, 2);
+  ctx.fillRect(5, 4 + b, 3, 4);
+  // Hair highlight & depth
+  ctx.fillStyle = '#94613b';
+  ctx.fillRect(7, 2 + b, 4, 1);
+  ctx.fillRect(6, 3 + b, 2, 1);
+  ctx.fillStyle = '#3d2312';
+  ctx.fillRect(5, 6 + b, 2, 2);
+
+  // Sleek glowing scientific visor / goggles (not a full helmet)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(6, 5 + b, 3, 1); // goggle strap over hair
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(9, 4 + b, 6, 4); // goggle frame
   ctx.fillStyle = visorHex;
-  ctx.fillRect(9, 4 + b, 5, 3);
+  ctx.fillRect(10, 5 + b, 4, 2); // luminous visor lens
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(12, 4 + b, 2, 1);
+  ctx.fillRect(12, 5 + b, 2, 1); // crisp lens glint
 }
 
 export function generateProceduralTextures(scene: Phaser.Scene): void {
