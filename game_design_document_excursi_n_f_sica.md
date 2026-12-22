@@ -27,10 +27,10 @@ Videojuego educativo web **2D plataformero-puzle** de un jugador, estructurado e
 
 ---
 
-## 4. Dirección de Arte (Estilo *Celeste* + Luces de *Dead Cells*)
-- **Resolución virtual:** 2D puro en baja resolución escalada nítida (`480x270` píxeles, `pixelArt: true`, sin antialiasing).
-- **Sprites procedurales/simples:** Personaje de ~16x16 px, bloques geométricos limpios con textura mínima y partículas de 1x1 o 2x2 px al saltar, chapotear o activar mecanismos.
-- **Iluminación 2D dinámica:** Fondos oscuros o crepusculares con una paleta cerrada distinta por capítulo, cortados por luces dinámicas y *bloom* suave para resaltar los fenómenos físicos (vectores luminosos, ondas, haces RGB, láseres ópticos, electrones).
+## 4. Dirección de Arte (Estilo 16-bit Arcade / *Celeste* diurno)
+- **Resolución virtual:** 2D puro en baja resolución escalada nítida (`320×180` píxeles, `pixelArt: true`, sin antialiasing).
+- **Sprites procedurales/simples:** Personaje de ~20×23 px (`setOrigin(0.5, 1)`), bloques y props temáticos limpios y partículas de 1×1 o 2×2 px al saltar, chapotear o activar mecanismos.
+- **Iluminación y separación de valores:** Escenarios luminosos y legibles (diurnos o temáticos según la unidad) con separación clara entre fondo, plataformas jugables y objetos interactivos, acentuados con luces puntuales suaves sobre fenómenos físicos y una UI retro 16-bit (`Chakra Petch` + `Silkscreen`).
 - **Balance de escenarios:** Combinar **escenarios reconocibles de Rosario** (4 paradas ancla + el colectivo) con **escenarios genéricos/fantásticos** para que la historia transcurra en la ciudad sin forzar la ambientación local en temas espaciales o microscópicos.
 
 ---
@@ -56,8 +56,8 @@ Videojuego educativo web **2D plataformero-puzle** de un jugador, estructurado e
 Antes de construir las demás unidades, validar el motor, los controles móviles y la estética con **el Hub del Colectivo + 1 nivel completo compuesto por 3 salas encadenadas** (duración total: 4 a 6 minutos):
 
 ### Hub — El Colectivo de Excursiones
-- Pantalla de inicio / mapa de paradas con estética pixel art nocturna.
-- Muestra las 10 paradas del recorrido: **Unidad 1 desbloqueada y jugable**, Unidades 2 a 10 visibles como "Próxima parada" (estructura lista para escalar y soportar acceso directo por parámetro URL, ej. `?unidad=1`, para códigos QR del cuadernillo).
+- Pantalla de inicio / mapa de paradas con estética pixel art diurna en la costanera de Rosario (Colectivo Línea K, río Paraná, Monumento, Rosedal, La Favorita y Plaza Santos Dumont).
+- Muestra las 10 paradas del recorrido desde un menú desplegable arcade (`▶ ELEGIR SALA`): **Unidades 1 y 2 desbloqueadas y jugables**, Unidades 3 a 10 visibles como «Próxima» (con acceso directo por parámetro URL, ej. `?unidad=1`, `?unidad=2&sala=2.1`, para códigos QR del cuadernillo).
 
 ### Sala 1.1 — El Muelle del Paraná (Densidad y conversión de unidades)
 - **Escenario:** Silueta nocturna del muelle con reflejos pixelados en el agua del río Paraná y luces cálidas de faroles.
@@ -68,15 +68,10 @@ Antes de construir las demás unidades, validar el motor, los controles móviles
   - Caja C: $\rho = 2700\ \text{kg/m}^3$ (equivale a $2,7\ \text{g/cm}^3$ $\rightarrow$ se hunde; guiño al aluminio del cuadernillo).
 - **Resolución física:** Empujar una caja con $\rho > 1\ \text{g/cm}^3$ al agua para que se hunda y pise el botón sumergido, y usar la caja de $800\ \text{kg/m}^3$ como balsa flotante para cruzar el canal.
 
-### Sala 1.2 — La Cinchada de Vectores (Fuerzas colineales y prefijos)
-- **Escenario:** Galpón portuario nocturno en la costanera con un carro/bloque sobre rieles y flechas vectoriales luminosas dibujadas dinámicamente sobre el objeto.
-- **Mecánica:** Un motor fijo tira del bloque hacia la izquierda con $200\ \text{N}$ ($\leftarrow 200\ \text{N}$). El jugador puede acoplar o desacoplar cápsulas de empuje **visualmente idénticas** rotuladas solo con módulo, unidad y sentido:
-  - Cápsula 1: $\rightarrow 120\ \text{N}$
-  - Cápsula 2: $\rightarrow 80\ \text{N}$
-  - Cápsula 3: $\rightarrow 0,18\ \text{kN}$ (equivale a $180\ \text{N}$; exige reconocer el prefijo `kilo-`).
-- **Resolución física (2 fases en la misma sala):**
-  1. Lograr equilibrio ($F_R = 0\ \text{N}$) acoplando $\rightarrow 120\ \text{N}$ y $\rightarrow 80\ \text{N}$ para detener una plataforma central y alcanzar el interruptor superior.
-  2. Activar el sensor de apertura lateral que exige una fuerza resultante exacta de $F_R = 100\ \text{N}\ \rightarrow$ (acoplando $\rightarrow 120\ \text{N}$ y $\rightarrow 0,18\ \text{kN}$ contra $\leftarrow 200\ \text{N}$).
+### Sala 1.2 — La Cinchada del Patio (Fuerzas colineales y prefijos)
+- **Escenario:** Patio del colegio SFA al aire libre (fachada de ladrillo, bandera argentina y cancha pintada con línea central blanca y banderín verde de meta), fiel al *Ejemplo resuelto 4* del cuadernillo.
+- **Mecánica:** La soga arranca tensa y equilibrada con un compañero fijo de $150\ \text{N}$ de cada lado ($\leftarrow 150\ \text{N}$ vs. $150\ \text{N}\ \rightarrow$). Hay 5 compañeros **visualmente idénticos** rotulados solo con su fuerza (`150 N`, `50 N`, `0,18 kN`, `0,08 kN`, `20 N`) que el jugador puede llevar al lado izquierdo o derecho de la soga.
+- **Resolución física:** Combinar fuerzas (sumando en el mismo sentido o compensando en sentidos opuestos, reconociendo el prefijo `kilo-` en `kN`) para lograr exactamente $100\ \text{N}\ \rightarrow$ y cruzar el banderín verde sin superar los $200\ \text{N}$ de diferencia (que rompen la soga y reinician la cinchada).
 
 ### Sala 1.3 — Parada Express en la Luna (Masa vs. Peso)
 - **Escenario:** Superficie lunar nocturna con gravedad reducida ($g_{\text{Luna}} = \frac{1}{6} g_{\text{Tierra}}$), estrellas pixeladas y la Tierra azul en el fondo.
@@ -91,6 +86,7 @@ Antes de construir las demás unidades, validar el motor, los controles móviles
 ---
 
 ## 7. Notas de Implementación para Antigravity
-- Tomar como fuente de verdad pedagógica el PDF `cuadernillo_fisicoquimica_2do_sfa.pdf` (especialmente la Unidad 1 para este MVP).
+- Tomar como fuente de verdad pedagógica el PDF `cuadernillo_fisicoquimica_2do_sfa.pdf`.
+- Seguir estrictamente las reglas permanentes de diseño de niveles, métricas del motor y protocolo obligatorio de QA definidas en `AGENTS.md` en la raíz del repositorio.
 - Priorizar la **jugabilidad y claridad visual** (legibilidad de las etiquetas físicas en pantalla chica de celular) antes que efectos complejos.
 - Incluir botón de **Reinicio rápido de sala** siempre accesible y asegurar que ningún estado físico deje una sala bloqueada sin salida.

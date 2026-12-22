@@ -1,266 +1,328 @@
 import Phaser from 'phaser';
 import { PHYSICS, SCENE_KEYS, VIRTUAL_HEIGHT } from '../core/config';
 import { sfx } from '../core/audio';
-import { burstParticles, type DynamicLightHandle } from '../core/lighting';
+import { burstParticles } from '../core/lighting';
 import { overlay, type WorldLabelHandle } from '../ui/overlay';
 import { BaseRoomScene } from './BaseRoomScene';
 
-const WORLD_WIDTH = 540;
-const LEFT_FLOOR_Y = 144;
-const EXIT_LEDGE_Y = 98; // High exit ledge on right -> requires bouncing off the right antinode!
-const STRING_LEFT = 128;
-const STRING_RIGHT = 388;
-const STRING_Y = 140;
-const BEAM_X = (STRING_LEFT + STRING_RIGHT) / 2; // 258 (exact midpoint 1/2 of string!)
-const BEAM_BOTTOM_Y = 104; // Low hazard beam hanging right over string midpoint!
-const EXIT_LEDGE_LEFT = 412;
-const GATE_X = 486;
-const DIAL_X = 78;
+const WORLD_WIDTH = 720;
+const FLOOR_Y = 144;
+const LEDGE_Y = 92; // 52 px above STRING_Y=144 -> unreachable from flat floor (max jump 40.3 px), reachable from antinode peak (144 - 22 = 122 -> gap 30 px)!
+const STRING_Y = 144;
+const MAX_AMP_PX = 22;
+const BEAM_BOTTOM_Y = 114; // 30 px above STRING_Y -> leaves 10 px clearance above 20 px tall student at a NODE, hits head at an ANTINODE!
 
-const MODES = [1, 2, 3]; // 1 Hz (1 panza -> antinode at 1/2 hits beam!), 2 Hz (2 panzas -> NODE at 1/2 safe, antinode at 3/4 launches to exit!), 3 Hz (3 panzas -> antinode at 1/2 hits beam!)
+// Cuerda 1 (span = 192 px): low solid beam at u = 1/2 (x = 208)
+const PEG1_X = 76;
+const STRING1_LEFT = 112;
+const STRING1_RIGHT = 304;
+const BEAM1_X = STRING1_LEFT + (STRING1_RIGHT - STRING1_LEFT) * 0.5; // 208
+
+// Repisa intermedia de descanso (oneWay, y = 92)
+const MID_LEDGE_LEFT = 306;
+const MID_LEDGE_RIGHT = 412;
+const PEG2_X = 368;
+
+// Cuerda 2 (span = 192 px): low solid beam at u = 1/3 (x = 480)
+const STRING2_LEFT = 416;
+const STRING2_RIGHT = 608;
+const BEAM2_X = STRING2_LEFT + Math.round((STRING2_RIGHT - STRING2_LEFT) / 3); // 480
+
+// Salida abierta (y = 92)
+const EXIT_LEDGE_LEFT = 612;
+
+const MODES1 = [1, 2, 3]; // Only 2 panzas puts a node at u = 1/2 and lifts at u = 3/4!
+const MODES2 = [1, 2, 3, 4]; // Starts at 2 panzas (hits beam at u = 1/3); only 3 panzas puts a node at u = 1/3 and lifts at u = 5/6!
 
 export class Room24StandingWaveScene extends BaseRoomScene {
-  private modeIdx = 0; // Starts at f = 1 Hz (1 panza)
+  private mode1Idx = 0; // Starts at 1 panza
+  private mode2Idx = 1; // Starts at 2 panzas
   private oscTime = 0;
-  private bounceCooldown = 0;
-  private gateOpen = false;
+  private checkpointX = 28;
+  private checkpointY = FLOOR_Y - 12;
 
   private stringGfx!: Phaser.GameObjects.Graphics;
-  private dialLabel!: WorldLabelHandle;
-  private gateDoor!: Phaser.GameObjects.Image;
-  private gateBody!: Phaser.Physics.Arcade.StaticBody;
-  private gateLight!: DynamicLightHandle;
+  private pegsGfx!: Phaser.GameObjects.Graphics;
+  private riderCol!: Phaser.GameObjects.Rectangle;
+  private riderBody!: Phaser.Physics.Arcade.StaticBody;
+  private peg1Label!: WorldLabelHandle;
+  private peg2Label!: WorldLabelHandle;
 
   constructor() {
     super(SCENE_KEYS.ROOM_2_4);
   }
 
   public create(): void {
-    this.modeIdx = 0;
+    this.mode1Idx = 0;
+    this.mode2Idx = 1;
     this.oscTime = 0;
-    this.bounceCooldown = 0;
-    this.gateOpen = false;
+    this.checkpointX = 28;
+    this.checkpointY = FLOOR_Y - 12;
 
     this.initRoomBase({
       roomId: '2.4',
       worldWidth: WORLD_WIDTH,
       gravityY: PHYSICS.EARTH_GRAVITY,
-      bgColor: '#1b223c',
-      player: { x: 26, y: LEFT_FLOOR_Y - 12 }
+      bgColor: '#241819',
+      player: { x: 28, y: FLOOR_Y - 12 }
     });
 
-    this.drawAcousticLabBackground();
+    this.drawTheaterStageBackground();
 
-    // BAND 3: Left starting floor, taut standing-wave string collider over pit, and high right exit terrace
-    this.addSolidPlatform(0, LEFT_FLOOR_Y, STRING_LEFT, VIRTUAL_HEIGHT - LEFT_FLOOR_Y, 0x3b445e, 0x8f9bb8, 0xe2e8f0, false);
-    this.addSolidPlatform(EXIT_LEDGE_LEFT, EXIT_LEDGE_Y, WORLD_WIDTH - EXIT_LEDGE_LEFT, VIRTUAL_HEIGHT - EXIT_LEDGE_Y, 0x3b445e, 0x8f9bb8, 0xf8fafc, false);
+    // BAND 3: Left start floor, Mid resting ledge (oneWay y=92), and Open Right Exit ledge (y=92)
+    this.addSolidPlatform(0, FLOOR_Y, STRING1_LEFT, VIRTUAL_HEIGHT - FLOOR_Y, 0x4f3428, 0x8f6046, 0xd4a373, false);
+    this.addSolidPlatform(MID_LEDGE_LEFT, LEDGE_Y, MID_LEDGE_RIGHT - MID_LEDGE_LEFT, 10, 0x4f3428, 0x8f6046, 0xe8c39e, true);
+    this.addSolidPlatform(EXIT_LEDGE_LEFT, LEDGE_Y, WORLD_WIDTH - EXIT_LEDGE_LEFT, VIRTUAL_HEIGHT - LEDGE_Y, 0x4f3428, 0x8f6046, 0xf8fafc, false);
 
-    // Walkable standing-wave string collider spanning the pit (nodes = calm ground, antinodes = high trampoline!)
-    const stringCol = this.add.rectangle((STRING_LEFT + STRING_RIGHT) / 2, STRING_Y + 4, STRING_RIGHT - STRING_LEFT, 8, 0x000000, 0).setDepth(13);
-    this.physics.add.existing(stringCol, true);
-    const sBody = stringCol.body as Phaser.Physics.Arcade.StaticBody;
-    sBody.checkCollision.down = false;
-    sBody.checkCollision.left = false;
-    sBody.checkCollision.right = false;
-    sBody.checkCollision.up = true;
-    this.physics.add.collider(this.player.sprite, stringCol);
+    // Two SOLID low hanging stage beams: Beam 1 at u=1/2 of String 1, Beam 2 at u=1/3 of String 2!
+    this.addSolidPlatform(BEAM1_X - 14, 0, 28, BEAM_BOTTOM_Y, 0x2b1e22, 0x5c3d42, 0x8f6066, false);
+    this.addSolidPlatform(BEAM2_X - 14, 0, 28, BEAM_BOTTOM_Y, 0x2b1e22, 0x5c3d42, 0x8f6066, false);
 
-    // Fixed anchor posts at both ends of the string
-    const posts = this.add.graphics().setDepth(12);
-    for (const px of [STRING_LEFT, STRING_RIGHT]) {
-      posts.fillStyle(0x0f172a, 1).fillRect(px - 4, STRING_Y - 14, 8, VIRTUAL_HEIGHT - (STRING_Y - 14));
-      posts.fillStyle(0x64748b, 1).fillRect(px - 2, STRING_Y - 12, 4, VIRTUAL_HEIGHT - (STRING_Y - 12));
+    // Subtle hazard paint along bottom edge of each low stage beam + Open exit flag on far right
+    const stageDec = this.add.graphics().setDepth(11);
+    for (const bx of [BEAM1_X, BEAM2_X]) {
+      stageDec.fillStyle(0xd97706, 0.92).fillRect(bx - 14, BEAM_BOTTOM_Y - 4, 28, 4);
+      stageDec.fillStyle(0x0f172a, 0.85);
+      for (let sx = bx - 12; sx < bx + 12; sx += 8) {
+        stageDec.fillRect(sx, BEAM_BOTTOM_Y - 4, 4, 4);
+      }
     }
-
-    // Low ceiling hazard beam hanging directly over string midpoint (x = 258, 1/2 of string!)
-    // If an ANTINODE is under the beam (1 Hz or 3 Hz), bouncing hits the red hazard beam!
-    // If a NODE is under the beam (2 Hz), the student walks calmly underneath with zero bounce!
-    const beam = this.add.graphics().setDepth(15);
-    beam.fillStyle(0x0f172a, 1).fillRect(BEAM_X - 24, 0, 48, BEAM_BOTTOM_Y);
-    beam.fillStyle(0x334155, 1).fillRect(BEAM_X - 22, 0, 44, BEAM_BOTTOM_Y - 8);
-    // Hazard yellow/red caution stripe along bottom of low beam
-    beam.fillStyle(0xef4444, 1).fillRect(BEAM_X - 22, BEAM_BOTTOM_Y - 8, 44, 6);
-    beam.fillStyle(0xfacc15, 1);
-    for (let sx = BEAM_X - 20; sx < BEAM_X + 18; sx += 10) {
-      beam.fillRect(sx, BEAM_BOTTOM_Y - 8, 5, 6);
+    // Fixed wooden anchor posts for both strings
+    for (const sx of [STRING1_LEFT, STRING1_RIGHT, STRING2_LEFT, STRING2_RIGHT]) {
+      stageDec.fillStyle(0x0f172a, 1).fillRect(sx - 3, STRING_Y - 8, 6, VIRTUAL_HEIGHT - (STRING_Y - 8));
+      stageDec.fillStyle(0x7c533b, 1).fillRect(sx - 2, STRING_Y - 7, 4, VIRTUAL_HEIGHT - (STRING_Y - 7));
     }
+    // Open theater exit flag on right ledge
+    stageDec.fillStyle(0x0f172a, 1).fillRect(674, LEDGE_Y - 34, 3, 34);
+    stageDec.fillStyle(0x10b981, 1).fillTriangle(677, LEDGE_Y - 34, 694, LEDGE_Y - 27, 677, LEDGE_Y - 20);
+    stageDec.fillStyle(0xd1fae5, 1).fillRect(678, LEDGE_Y - 29, 6, 2);
 
-    // Frequency dial console on left
-    const dial = this.add.graphics().setDepth(12);
-    dial.fillStyle(0x0f172a, 1).fillRect(DIAL_X - 13, LEFT_FLOOR_Y - 22, 26, 22);
-    dial.fillStyle(0x334155, 1).fillRect(DIAL_X - 11, LEFT_FLOOR_Y - 20, 22, 18);
-    dial.fillStyle(0x38bdf8, 1).fillRect(DIAL_X - 8, LEFT_FLOOR_Y - 14, 16, 7);
-    dial.fillStyle(0xe0f2fe, 0.85).fillRect(DIAL_X - 6, LEFT_FLOOR_Y - 12, 5, 2);
+    // Dynamic follower collider that tracks the player's exact live string height y(x, t)!
+    this.riderCol = this.add.rectangle(STRING1_LEFT + 20, STRING_Y + 4, 24, 8, 0x000000, 0).setDepth(13);
+    this.physics.add.existing(this.riderCol, true);
+    this.riderBody = this.riderCol.body as Phaser.Physics.Arcade.StaticBody;
+    this.riderBody.checkCollision.down = false;
+    this.riderBody.checkCollision.left = false;
+    this.riderBody.checkCollision.right = false;
+    this.riderBody.checkCollision.up = true;
+    this.physics.add.collider(this.player.sprite, this.riderCol);
 
-    this.dialLabel = overlay.createWorldLabel('f = 1 Hz', DIAL_X, LEFT_FLOOR_Y - 34, 'crate');
-    this.dialLabel.setOnClick(() => this.cycleMode());
-    this.add
-      .rectangle(DIAL_X, LEFT_FLOOR_Y - 14, 44, 34, 0x000000, 0)
-      .setDepth(28)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.cycleMode());
-
+    this.pegsGfx = this.add.graphics().setDepth(13);
     this.stringGfx = this.add.graphics().setDepth(16);
 
-    // Framed Exit Gate on high right terrace (opens automatically once player bounces up onto terrace!)
-    this.add.image(GATE_X, EXIT_LEDGE_Y - 27, 'exit_gate_frame').setDepth(15);
-    this.gateDoor = this.add.image(GATE_X, EXIT_LEDGE_Y - 21, 'exit_gate_door').setDepth(14);
-    this.physics.add.existing(this.gateDoor, true);
-    this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
-    this.physics.add.collider(this.player.sprite, this.gateDoor);
-    this.gateLight = this.lighting.addLight({
-      x: GATE_X,
-      y: EXIT_LEDGE_Y - 49,
-      color: 0xef4444,
-      radius: 26,
-      alpha: 0.34
-    });
-    this.addAnchoredLabel('SALIDA', 514, EXIT_LEDGE_Y - 24, 'dim');
+    // Thematic Guitar/Violin Tuning Peg 1 (left floor)
+    this.peg1Label = overlay.createWorldLabel('Clavija 1: 1 panza', PEG1_X, FLOOR_Y - 36, 'crate');
+    this.peg1Label.setOnClick(() => this.cycleMode1());
+    this.add
+      .rectangle(PEG1_X, FLOOR_Y - 14, 42, 34, 0x000000, 0)
+      .setDepth(28)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.cycleMode1());
+
+    // Thematic Guitar/Violin Tuning Peg 2 (mid resting ledge)
+    this.peg2Label = overlay.createWorldLabel('Clavija 2: 2 panzas', PEG2_X, LEDGE_Y - 36, 'crate');
+    this.peg2Label.setOnClick(() => this.cycleMode2());
+    this.add
+      .rectangle(PEG2_X, LEDGE_Y - 14, 42, 34, 0x000000, 0)
+      .setDepth(28)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.cycleMode2());
+
+    this.addAnchoredLabel('SALIDA', 684, LEDGE_Y - 44, 'dim');
 
     this.input.keyboard?.on('keydown-R', () => this.scene.restart());
   }
 
-  private drawAcousticLabBackground(): void {
-    const bg = this.add.graphics().setDepth(0).setScrollFactor(0.25);
-    bg.fillStyle(0x181f38, 1).fillRect(-40, 0, WORLD_WIDTH + 120, VIRTUAL_HEIGHT);
-    for (let px = 16; px < WORLD_WIDTH + 60; px += 52) {
-      bg.fillStyle(0x232d52, 0.85).fillRect(px, 24, 42, 92);
-      bg.lineStyle(1, 0x344478, 0.6).strokeRect(px, 24, 42, 92);
+  private drawTheaterStageBackground(): void {
+    // BAND 1 & 2: Warm wooden theater stage with acoustic paneling, velvet side curtains & warm spotlights (bridge to Unit 3!)
+    const bg = this.add.graphics().setDepth(0).setScrollFactor(0.3);
+    bg.fillStyle(0x211618, 1).fillRect(-40, 0, WORLD_WIDTH + 120, VIRTUAL_HEIGHT);
+    // Warm carved wood acoustic wall panels
+    for (let px = 12; px < WORLD_WIDTH + 80; px += 56) {
+      bg.fillStyle(0x3a241e, 0.9).fillRect(px, 24, 46, 120);
+      bg.fillStyle(0x4d3027, 0.7).fillRect(px + 4, 28, 38, 112);
+      bg.lineStyle(1, 0x6e4738, 0.45).strokeRect(px + 4, 28, 38, 112);
+    }
+    // Velvet crimson theater valance curtains along top
+    const curtains = this.add.graphics().setDepth(3).setScrollFactor(0.5);
+    curtains.fillStyle(0x7f1d1d, 0.92).fillRect(-20, 0, WORLD_WIDTH + 80, 18);
+    curtains.fillStyle(0x991b1b, 0.9).fillRect(-20, 14, WORLD_WIDTH + 80, 4);
+    curtains.fillStyle(0xfacc15, 0.85).fillRect(-20, 18, WORLD_WIDTH + 80, 2);
+
+    // Warm overhead theater spotlights casting golden cones onto the stage
+    const lights = this.add.graphics().setDepth(4);
+    for (const lx of [84, 256, 368, 540, 668]) {
+      lights.fillStyle(0x0f172a, 1).fillRect(lx - 5, 18, 10, 6);
+      lights.fillStyle(0xfef08a, 0.95).fillRect(lx - 3, 24, 6, 2);
+      lights.fillStyle(0xf59e0b, 0.08).fillTriangle(lx - 4, 26, lx + 4, 26, lx + 36, VIRTUAL_HEIGHT);
+      lights.fillStyle(0xf59e0b, 0.08).fillTriangle(lx - 4, 26, lx + 4, 26, lx - 36, VIRTUAL_HEIGHT);
     }
   }
 
-  private cycleMode(): void {
+  private drawTuningPeg(x: number, baseY: number, modeN: number, accent: number): void {
+    this.pegsGfx.fillStyle(0x0f172a, 1).fillRect(x - 5, baseY - 22, 10, 22);
+    this.pegsGfx.fillStyle(0x7c533b, 1).fillRect(x - 3, baseY - 20, 6, 20);
+    // Rotating brass tuning key handle (angle reflects current harmonic mode!)
+    const ang = (modeN - 1) * 0.78;
+    const cx = x;
+    const cy = baseY - 18;
+    this.pegsGfx.lineStyle(4, 0x0f172a, 1);
+    this.pegsGfx.lineBetween(cx - Math.cos(ang) * 9, cy - Math.sin(ang) * 9, cx + Math.cos(ang) * 9, cy + Math.sin(ang) * 9);
+    this.pegsGfx.lineStyle(2, accent, 1);
+    this.pegsGfx.lineBetween(cx - Math.cos(ang) * 8, cy - Math.sin(ang) * 8, cx + Math.cos(ang) * 8, cy + Math.sin(ang) * 8);
+    this.pegsGfx.fillStyle(0xfef08a, 1).fillCircle(cx, cy, 3);
+  }
+
+  private cycleMode1(): void {
     if (this.roomDone) return;
-    this.modeIdx = (this.modeIdx + 1) % MODES.length;
+    this.mode1Idx = (this.mode1Idx + 1) % MODES1.length;
     sfx.switchClick();
-    burstParticles(this, DIAL_X, LEFT_FLOOR_Y - 14, 0x38bdf8, 8, 16);
+    burstParticles(this, PEG1_X, FLOOR_Y - 18, 0xfbbf24, 8, 16);
+  }
+
+  private cycleMode2(): void {
+    if (this.roomDone) return;
+    this.mode2Idx = (this.mode2Idx + 1) % MODES2.length;
+    sfx.switchClick();
+    burstParticles(this, PEG2_X, LEDGE_Y - 18, 0x38bdf8, 8, 16);
+  }
+
+  private stringHeightAt(x: number, xL: number, xR: number, modeN: number): number {
+    const u = Phaser.Math.Clamp((x - xL) / (xR - xL), 0, 1);
+    // Smooth, readable oscillation speed so player can ride peaks comfortably!
+    const cosT = Math.cos(this.oscTime * (1.8 + modeN * 0.45));
+    return STRING_Y - Math.sin(modeN * Math.PI * u) * MAX_AMP_PX * cosT;
   }
 
   public update(time: number, delta: number): void {
     if (!this.handleCommonUpdate(time, delta)) return;
     const dt = Math.min(delta / 1000, 0.05);
     this.focusGfx.clear();
-    if (this.bounceCooldown > 0) this.bounceCooldown -= dt;
 
     const px = this.player.sprite.x;
     const py = this.player.sprite.y;
-    const nearDial = Math.abs(px - DIAL_X) < 30 && Math.abs(py - LEFT_FLOOR_Y) < 28;
-    if (this.player.input.consumeUsePressed() && nearDial) {
-      this.cycleMode();
+
+    // Save mid-ledge checkpoint once player reaches the resting ledge!
+    if (px >= MID_LEDGE_LEFT + 8 && px <= MID_LEDGE_RIGHT - 8 && py <= LEDGE_Y + 4) {
+      this.checkpointX = MID_LEDGE_LEFT + 28;
+      this.checkpointY = LEDGE_Y - 12;
     }
 
-    const modeN = MODES[this.modeIdx]; // 1, 2 or 3 panzas
-    const span = STRING_RIGHT - STRING_LEFT;
+    const nearPeg1 = Math.abs(px - PEG1_X) < 28 && Math.abs(py - FLOOR_Y) < 24;
+    const nearPeg2 = !nearPeg1 && Math.abs(px - PEG2_X) < 28 && Math.abs(py - LEDGE_Y) < 24;
+
+    if (this.player.input.consumeUsePressed()) {
+      if (nearPeg1) this.cycleMode1();
+      else if (nearPeg2) this.cycleMode2();
+    }
+
+    const mode1 = MODES1[this.mode1Idx];
+    const mode2 = MODES2[this.mode2Idx];
+    this.oscTime += dt;
+
+    // --- LIVE VIBRATING STRING WALKING PHYSICS (NO invisible flat floor, NO artificial trampoline!) ---
+    const overStr1 = px >= STRING1_LEFT - 2 && px <= STRING1_RIGHT + 2;
+    const overStr2 = px >= STRING2_LEFT - 2 && px <= STRING2_RIGHT + 2;
     const pBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
 
-    // --- PLAYABLE STANDING WAVE PHYSICS: Nodes = calm walkable ground, Antinodes = high trampoline! ---
-    if (
-      px > STRING_LEFT + 6 &&
-      px < STRING_RIGHT - 6 &&
-      pBody.blocked.down &&
-      Math.abs(py + 8 - STRING_Y) < 12 &&
-      this.bounceCooldown <= 0
-    ) {
-      const u = (px - STRING_LEFT) / span;
-      const localVibration = Math.abs(Math.sin(modeN * Math.PI * u));
-      // Near an antinode (vibration > 0.58) -> launches player like a trampoline!
-      // Near a node (vibration <= 0.58) -> completely calm, walkable ground!
-      if (localVibration > 0.58) {
-        this.bounceCooldown = 0.28;
-        const launchVy = -(175 + localVibration * 92); // up to -267 at peak antinode -> easily reaches EXIT_LEDGE_Y!
-        pBody.setVelocityY(launchVy);
-        sfx.jump();
-        burstParticles(this, px, STRING_Y - 2, 0x38bdf8, 10, 20);
+    if (overStr1 || overStr2) {
+      const sy = overStr1
+        ? this.stringHeightAt(px, STRING1_LEFT, STRING1_RIGHT, mode1)
+        : this.stringHeightAt(px, STRING2_LEFT, STRING2_RIGHT, mode2);
+
+      // Keep the small follower platform aligned with exact instantaneous string height y(x, t)!
+      this.riderBody.enable = true;
+      this.riderCol.setPosition(px, sy + 4);
+      this.riderBody.updateFromGameObject();
+
+      // If player feet are resting on the vibrating string, smoothly follow y(x, t) up & down!
+      if (pBody.velocity.y >= -8 && py >= sy - 5 && py <= sy + 12) {
+        this.player.sprite.y = sy;
       }
+
+      // Check real head collision against low solid stage beams (student height ≈ 20 px, feet at py)
+      const hitBeam1 = overStr1 && Math.abs(px - BEAM1_X) < 18 && py - 20 < BEAM_BOTTOM_Y;
+      const hitBeam2 = overStr2 && Math.abs(px - BEAM2_X) < 18 && py - 20 < BEAM_BOTTOM_Y;
+      if (hitBeam1 || hitBeam2) {
+        sfx.overload();
+        this.shakeMicro(0.006, 130);
+        burstParticles(this, px, BEAM_BOTTOM_Y, 0xef4444, 14, 22);
+        this.player.sprite.setPosition(this.checkpointX, this.checkpointY);
+        pBody.setVelocity(0, 0);
+      }
+    } else {
+      this.riderBody.enable = false;
     }
 
-    // Hazard check: hitting the low ceiling beam resets player cleanly to start of room!
-    if (Math.abs(px - BEAM_X) < 24 && py - 8 < BEAM_BOTTOM_Y) {
-      sfx.overload();
-      this.shakeMicro(0.007, 150);
-      burstParticles(this, px, BEAM_BOTTOM_Y, 0xef4444, 16, 24);
-      this.player.sprite.setPosition(30, LEFT_FLOOR_Y - 14);
-      pBody.setVelocity(0, 0);
-    }
-
-    // Pit rescue
-    if (py > VIRTUAL_HEIGHT - 8) {
+    // Pit rescue to latest checkpoint
+    if (py > VIRTUAL_HEIGHT - 6) {
       sfx.drop();
-      this.player.sprite.setPosition(30, LEFT_FLOOR_Y - 14);
+      this.player.sprite.setPosition(this.checkpointX, this.checkpointY);
       pBody.setVelocity(0, 0);
     }
 
-    // Draw live standing wave string + envelope + orange Nodes!
-    this.oscTime += dt;
-    const maxAmpPx = 15;
-    const cosT = Math.cos(this.oscTime * modeN * 4.2);
+    // Draw thematic tuning pegs
+    this.pegsGfx.clear();
+    this.drawTuningPeg(PEG1_X, FLOOR_Y, mode1, 0xfbbf24);
+    this.drawTuningPeg(PEG2_X, LEDGE_Y, mode2, 0x38bdf8);
 
+    // Draw BOTH standing-wave strings (ONLY semi-transparent envelope + live vibrating string, NO orange node dots!)
     this.stringGfx.clear();
-    // Envelope curves
-    for (const sign of [-1, 1]) {
-      this.stringGfx.lineStyle(1.2, modeN === 2 ? 0x34d399 : 0x38bdf8, 0.35);
+    const drawStandingString = (xL: number, xR: number, modeN: number) => {
+      const span = xR - xL;
+      // Soft semi-transparent envelope showing amplitude profile
+      for (const sign of [-1, 1]) {
+        this.stringGfx.lineStyle(1.2, 0x7dd3fc, 0.34);
+        this.stringGfx.beginPath();
+        for (let i = 0; i <= 64; i++) {
+          const u = i / 64;
+          const x = xL + u * span;
+          const y = STRING_Y - sign * Math.sin(modeN * Math.PI * u) * MAX_AMP_PX;
+          if (i === 0) this.stringGfx.moveTo(x, y);
+          else this.stringGfx.lineTo(x, y);
+        }
+        this.stringGfx.strokePath();
+      }
+      // Live vibrating golden theater string
+      this.stringGfx.lineStyle(3, 0xfef08a, 1);
       this.stringGfx.beginPath();
       for (let i = 0; i <= 64; i++) {
         const u = i / 64;
-        const x = STRING_LEFT + u * span;
-        const y = STRING_Y - sign * Math.sin(modeN * Math.PI * u) * maxAmpPx;
+        const x = xL + u * span;
+        const y = this.stringHeightAt(x, xL, xR, modeN);
         if (i === 0) this.stringGfx.moveTo(x, y);
         else this.stringGfx.lineTo(x, y);
       }
       this.stringGfx.strokePath();
-    }
+    };
 
-    // Vibrating main string
-    this.stringGfx.lineStyle(3, modeN === 2 ? 0x6ee7b7 : 0xfef08a, 1);
-    this.stringGfx.beginPath();
-    for (let i = 0; i <= 64; i++) {
-      const u = i / 64;
-      const x = STRING_LEFT + u * span;
-      const y = STRING_Y - Math.sin(modeN * Math.PI * u) * maxAmpPx * cosT;
-      if (i === 0) this.stringGfx.moveTo(x, y);
-      else this.stringGfx.lineTo(x, y);
-    }
-    this.stringGfx.strokePath();
+    drawStandingString(STRING1_LEFT, STRING1_RIGHT, mode1);
+    drawStandingString(STRING2_LEFT, STRING2_RIGHT, mode2);
 
-    // Crisp orange NODES (completely stationary safe spots!)
-    for (let k = 0; k <= modeN; k++) {
-      const nx = STRING_LEFT + (k / modeN) * span;
-      this.stringGfx.fillStyle(0x0f172a, 1).fillCircle(nx, STRING_Y, 5);
-      this.stringGfx.fillStyle(0xf97316, 1).fillCircle(nx, STRING_Y, 3.2);
-    }
-
-    // Open Exit Gate once player successfully bounces onto elevated right terrace!
-    const onExitTerrace = px >= EXIT_LEDGE_LEFT + 6 && py <= EXIT_LEDGE_Y + 4;
-    if (!this.gateOpen && onExitTerrace) {
-      this.gateOpen = true;
-      sfx.switchClick();
-      burstParticles(this, GATE_X, EXIT_LEDGE_Y - 24, 0x10b981, 18, 22);
-      this.tweens.add({
-        targets: this.gateDoor,
-        scaleY: 0.12,
-        y: EXIT_LEDGE_Y - 40,
-        duration: 360,
-        ease: 'Quad.easeOut'
-      });
-      this.gateBody.enable = false;
-      this.gateLight.setColor(0x10b981);
-    }
-
+    // Sync tuning peg labels
     const cam = this.cameras.main;
-    this.dialLabel.setText(`f = ${modeN} Hz`);
-    this.dialLabel.setWorldPos(DIAL_X, LEFT_FLOOR_Y - 34, cam);
-    this.dialLabel.setVariant(nearDial ? 'active' : 'crate');
-    this.dialLabel.setFocused(nearDial);
-    if (nearDial) this.drawFocusBracket(DIAL_X, LEFT_FLOOR_Y - 12, 28, 24, 0x38bdf8);
+    const plural = (n: number) => (n === 1 ? '1 panza' : `${n} panzas`);
 
+    this.peg1Label.setText(`Clavija 1: ${plural(mode1)}`);
+    this.peg1Label.setWorldPos(PEG1_X, FLOOR_Y - 36, cam);
+    this.peg1Label.setVariant(nearPeg1 ? 'active' : 'crate');
+    this.peg1Label.setFocused(nearPeg1);
+    if (nearPeg1) this.drawFocusBracket(PEG1_X, FLOOR_Y - 14, 26, 26, 0xfbbf24);
+
+    this.peg2Label.setText(`Clavija 2: ${plural(mode2)}`);
+    this.peg2Label.setWorldPos(PEG2_X, LEDGE_Y - 36, cam);
+    this.peg2Label.setVariant(nearPeg2 ? 'active' : 'crate');
+    this.peg2Label.setFocused(nearPeg2);
+    if (nearPeg2) this.drawFocusBracket(PEG2_X, LEDGE_Y - 14, 26, 26, 0x38bdf8);
+
+    // ZERO-SPOILER TechBoard: only raw string mode settings!
     this.hud.setTechBoard([
-      { text: `f = ${modeN} Hz`, tone: 'accent' },
-      { text: `Antinodos (trampolín): ${modeN}`, tone: 'vector' },
-      { text: `Nodos (quietos): ${modeN + 1}`, tone: modeN === 2 ? 'ok' : 'accent' },
-      { text: 'Naranja = Nodo quieto', tone: 'dim' }
+      { text: `Cuerda 1: ${plural(mode1)}`, tone: 'accent' },
+      { text: `Cuerda 2: ${plural(mode2)}`, tone: 'vector' }
     ]);
 
-    if (!this.roomDone && this.gateOpen && px >= 496) {
+    // Open exit ledge: physically reaching the exit flag wins!
+    if (!this.roomDone && px >= 666 && py <= LEDGE_Y + 4) {
       this.finishRoom();
     }
   }
