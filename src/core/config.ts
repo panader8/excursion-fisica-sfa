@@ -155,18 +155,18 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     unit: 2,
     sceneKey: SCENE_KEYS.ROOM_2_3,
     shortTitle: 'Sala 2.3',
-    title: 'La Soga de Pulsos',
+    title: 'Interferencia en el Colectivo',
     topic: 'Interferencia Constructiva y Destructiva',
     radioIntro:
-      '«Dos tramos de pulsos bloquean el galpón: anulá la cresta de +6 cm para pasar bajo el techo, y luego cruzá dos pulsos en el centro para catapultarte a la salida.»',
+      '«¡Emergencia a bordo del Línea K! Una onda de +6 cm está sacudiendo el colectivo. Usá las perillas para anularla (0 cm) y luego amplificá la señal de +4 cm hasta +8 cm.»',
     bookletSection: 'Unidad 2 · Principio de superposición e Interferencia',
     bookletHint:
-      'Cresta + valle igual se anulan en el cruce (interferencia destructiva). Cresta + cresta se suman en el instante exacto en que se superponen (interferencia constructiva).',
-    lawTitle: 'Al cruzarse, los pulsos se suman… y luego siguen intactos',
+      'Cresta + valle igual se anulan (interferencia destructiva). Cresta + cresta se suman y duplican la altura (interferencia constructiva).',
+    lawTitle: 'Dos ondas juntas pueden cancelarse o potenciarse',
     lawText:
-      'Con un pulso opuesto de -6 cm aplanaste la cresta de +6 cm a 0 cm justo al cruzarse (interferencia destructiva). En el segundo tramo, al sumar +4 cm con +4 cm en el instante exacto del cruce duplicaste la altura a +8 cm para catapultarte.',
+      'Para frenar la sacudida de +6 cm emitiste una onda opuesta de -6 cm y la pantalla quedó plana en 0 cm (interferencia destructiva, como los auriculares con cancelación de ruido). Después sumaste +4 cm a la señal de +4 cm para amplificarla hasta +8 cm y continuar el viaje.',
     lawTakeaway:
-      'Por superposición, dos pulsos se refuerzan (interferencia constructiva) o se anulan (destructiva) durante el cruce, y después continúan viajando sin deformarse.',
+      'Por superposición, dos ondas se suman punto a punto: con signos opuestos iguales se anulan (destructiva) y en fase se refuerzan (constructiva).',
     nextRoom: '2.4'
   },
   {
