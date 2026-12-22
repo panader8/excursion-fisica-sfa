@@ -430,15 +430,15 @@ export class Room12VectorsScene extends BaseRoomScene {
       }
     }
 
-    // Unified Technical Instrument Board (Option C) — clean, large readouts out of playfield!
+    // Unified Technical Instrument Board (Option C) — vector sum readout without ambiguous "FR" acronym
     const attachedList = this.capsules.filter((c) => c.attached).map((c) => `${c.forceN} N`);
-    const frText =
+    const resultText =
       netN === 0
-        ? 'FR = 0 N (equilibrio) ✓'
+        ? '0 N (equilibrio) ✓'
         : netN > 0
-          ? `FR = ${netN} N →${this.phase1Done && netN === 100 ? ' ✓' : ''}`
-          : `FR = ${Math.abs(netN)} N ←`;
-    const frTone =
+          ? `${netN} N →${this.phase1Done && netN === 100 ? ' ✓' : ''}`
+          : `${Math.abs(netN)} N ←`;
+    const resultTone =
       isOverload || this.overloadFlashTimer > 0
         ? 'warn'
         : netN === 0 || (this.phase1Done && netN === 100)
@@ -446,11 +446,13 @@ export class Room12VectorsScene extends BaseRoomScene {
           : 'vector';
     this.hud.setTechBoard([
       { text: 'Motor: ← 200 N', tone: 'warn' },
+      { text: '+', tone: 'op' },
       {
         text: attachedList.length > 0 ? `Carro: ${attachedList.join(' + ')} →` : 'Carro: 0 N',
         tone: attachedList.length > 0 ? 'accent' : 'dim'
       },
-      { text: frText, tone: frTone },
+      { text: '=', tone: 'op' },
+      { text: resultText, tone: resultTone },
       {
         text: this.phase1Done ? 'Fase 1: 0 N ✓' : '○ Fase 1: 0 N',
         tone: this.phase1Done ? 'ok' : 'accent'

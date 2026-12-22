@@ -13,7 +13,7 @@ import { canInstallPwa, promptInstallPwa, subscribePwaInstall } from '../core/pw
 import type { InputController } from '../core/input';
 
 export type LabelVariant = 'crate' | 'active' | 'accent' | 'vector' | 'ok' | 'warn' | 'dim';
-export type TechBoardTone = 'accent' | 'ok' | 'warn' | 'vector' | 'dim';
+export type TechBoardTone = 'accent' | 'ok' | 'warn' | 'vector' | 'dim' | 'op';
 
 export interface TechBoardItem {
   text: string;

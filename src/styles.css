@@ -378,6 +378,16 @@ body {
   color: #cbd5e1;
 }
 
+.tech-chip.op {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  color: #f8fafc;
+  font-size: clamp(14px, 1.9vw, 18px);
+  font-weight: 900;
+  box-shadow: none;
+}
+
 @media (max-height: 450px) {
   #hud-top-slot {
     gap: 4px;
