@@ -1,4 +1,4 @@
-import type { RoomId } from './config';
+import { ALL_ROOM_IDS, getRoomsForUnit, type RoomId } from './config';
 
 const STORAGE_KEY = 'excursion_fisica_sfa_mvp_v2';
 
@@ -19,9 +19,9 @@ function readProgress(): StoredProgress {
     const parsed = JSON.parse(raw) as Partial<StoredProgress>;
     return {
       completedRooms: Array.isArray(parsed.completedRooms)
-        ? (parsed.completedRooms.filter(
-            (r): r is RoomId => r === '1.1' || r === '1.2' || r === '1.3'
-          ))
+        ? parsed.completedRooms.filter((r): r is RoomId =>
+            (ALL_ROOM_IDS as readonly string[]).includes(r)
+          )
         : [],
       muted: Boolean(parsed.muted)
     };
@@ -53,6 +53,11 @@ export const progress = {
 
   getCompletedCount(): number {
     return readProgress().completedRooms.length;
+  },
+
+  getUnitCompletedCount(unit: number): number {
+    const done = new Set(readProgress().completedRooms);
+    return getRoomsForUnit(unit).filter((r) => done.has(r.id)).length;
   },
 
   isMuted(): boolean {

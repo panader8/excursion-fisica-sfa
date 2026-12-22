@@ -70,7 +70,7 @@ export abstract class BaseRoomScene extends Phaser.Scene {
 
     // Keep browser URL in sync with active room so page refresh stays on current room
     try {
-      const nextUrl = `${window.location.pathname}?unidad=1&sala=${cfg.roomId}`;
+      const nextUrl = `${window.location.pathname}?unidad=${this.roomMeta.unit}&sala=${cfg.roomId}`;
       window.history.replaceState(null, '', nextUrl);
     } catch {
       // Ignore history restrictions in sandboxed iframes.

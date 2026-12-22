@@ -8,6 +8,10 @@ import { HubScene } from './scenes/HubScene';
 import { Room11DensityScene } from './scenes/Room11DensityScene';
 import { Room12VectorsScene } from './scenes/Room12VectorsScene';
 import { Room13MoonScene } from './scenes/Room13MoonScene';
+import { Room21PendulumScene } from './scenes/Room21PendulumScene';
+import { Room22WavesScene } from './scenes/Room22WavesScene';
+import { Room23InterferenceScene } from './scenes/Room23InterferenceScene';
+import { Room24StandingWaveScene } from './scenes/Room24StandingWaveScene';
 
 const gameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -36,7 +40,11 @@ const gameConfig: Phaser.Types.Core.GameConfig = {
     HubScene,
     Room11DensityScene,
     Room12VectorsScene,
-    Room13MoonScene
+    Room13MoonScene,
+    Room21PendulumScene,
+    Room22WavesScene,
+    Room23InterferenceScene,
+    Room24StandingWaveScene
   ]
 };
 

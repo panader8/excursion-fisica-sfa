@@ -1012,6 +1012,16 @@ body {
   gap: 10px;
 }
 
+.hub-rooms.cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 780px) {
+  .hub-rooms.cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .room-card {
   text-align: left;
   padding: 9px 11px;
@@ -1096,6 +1106,17 @@ body {
   background: #0c1733;
   border: 2px solid #070b16;
   color: #8aa4cf;
+}
+
+.stop-pill.unlocked {
+  cursor: pointer;
+  background: #1b3168;
+  color: #e0f2fe;
+  box-shadow: inset 2px 2px 0 #4f7ad1;
+}
+
+.stop-pill.unlocked:hover {
+  filter: brightness(1.12);
 }
 
 .stop-pill.active {

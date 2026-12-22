@@ -20,10 +20,13 @@ export const PHYSICS = {
   JUMP_BUFFER_MS: 135
 } as const;
 
-export type RoomId = '1.1' | '1.2' | '1.3';
+export type RoomId = '1.1' | '1.2' | '1.3' | '2.1' | '2.2' | '2.3' | '2.4';
+
+export const ALL_ROOM_IDS: readonly RoomId[] = ['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '2.4'];
 
 export interface RoomMeta {
   id: RoomId;
+  unit: number;
   sceneKey: string;
   shortTitle: string;
   title: string;
@@ -42,12 +45,17 @@ export const SCENE_KEYS = {
   HUB: 'HubScene',
   ROOM_1_1: 'Room11DensityScene',
   ROOM_1_2: 'Room12VectorsScene',
-  ROOM_1_3: 'Room13MoonScene'
+  ROOM_1_3: 'Room13MoonScene',
+  ROOM_2_1: 'Room21PendulumScene',
+  ROOM_2_2: 'Room22WavesScene',
+  ROOM_2_3: 'Room23InterferenceScene',
+  ROOM_2_4: 'Room24StandingWaveScene'
 } as const;
 
 export const UNIT1_ROOMS: RoomMeta[] = [
   {
     id: '1.1',
+    unit: 1,
     sceneKey: SCENE_KEYS.ROOM_1_1,
     shortTitle: 'Sala 1.1',
     title: 'El Muelle del Paraná',
@@ -66,6 +74,7 @@ export const UNIT1_ROOMS: RoomMeta[] = [
   },
   {
     id: '1.2',
+    unit: 1,
     sceneKey: SCENE_KEYS.ROOM_1_2,
     shortTitle: 'Sala 1.2',
     title: 'La Cinchada del Patio',
@@ -84,6 +93,7 @@ export const UNIT1_ROOMS: RoomMeta[] = [
   },
   {
     id: '1.3',
+    unit: 1,
     sceneKey: SCENE_KEYS.ROOM_1_3,
     shortTitle: 'Sala 1.3',
     title: 'Parada Express en la Luna',
@@ -101,6 +111,90 @@ export const UNIT1_ROOMS: RoomMeta[] = [
   }
 ];
 
+export const UNIT2_ROOMS: RoomMeta[] = [
+  {
+    id: '2.1',
+    unit: 2,
+    sceneKey: SCENE_KEYS.ROOM_2_1,
+    shortTitle: 'Sala 2.1',
+    title: 'El Taller del Relojero',
+    topic: 'Péndulo, Período (T) y Frecuencia (f)',
+    radioIntro:
+      '«El reloj antiguo se atrasa. Necesita oscilar exactamente a f = 0,5 Hz para abrir el taller. Probá cambiar la pesa o el largo del hilo.»',
+    bookletSection: 'Unidad 2 · Vibraciones, Péndulo, Período y Frecuencia',
+    bookletHint:
+      'Repasá el isocronismo del péndulo (la masa NO cambia el período) y la relación inversa f = 1/T.',
+    lawTitle: 'La masa no apura al péndulo: manda el largo del hilo',
+    lawText:
+      'Aunque colgaste una pesa diez veces más pesada (500 g en vez de 50 g), el péndulo tardó exactamente lo mismo en ir y volver. Para lograr f = 0,5 Hz necesitabas un período de T = 2 s, y eso solo se consigue ajustando el largo del hilo.',
+    lawTakeaway:
+      'En un péndulo simple el período T depende del largo del hilo, nunca de la masa. Y frecuencia y período son inversos: f = 1/T.',
+    nextRoom: '2.2'
+  },
+  {
+    id: '2.2',
+    unit: 2,
+    sceneKey: SCENE_KEYS.ROOM_2_2,
+    shortTitle: 'Sala 2.2',
+    title: 'Las Olas de la Rambla',
+    topic: 'Amplitud (A), Longitud de onda (λ) y v = λ · f',
+    radioIntro:
+      '«Las olas viajan siempre a v = 6 m/s. Ajustá frecuencia y amplitud para que las dos boyas (separadas 3 m) suban juntas hasta los sensores.»',
+    bookletSection: 'Unidad 2 · Anatomía de una onda y Rapidez (v = λ · f)',
+    bookletHint:
+      'Si v = 6 m/s es constante y querés λ = 3 m, usá v = λ · f para hallar f. Recordá que la amplitud cambia la altura, no la rapidez.',
+    lawTitle: 'La ola lleva energía, no arrastra la boya',
+    lawText:
+      'Las boyas subieron y bajaron en el mismo lugar sin viajar a la costa. Al subir la frecuencia f a 2 Hz acortaste la longitud de onda a λ = 3 m (porque v = λ · f = 6 m/s es fija en el agua), y al subir la amplitud A diste la altura justa para tocar los sensores.',
+    lawTakeaway:
+      'En un mismo medio la rapidez v no cambia: si subís f, se acorta λ. La amplitud A controla la energía y altura, nunca la velocidad.',
+    nextRoom: '2.3'
+  },
+  {
+    id: '2.3',
+    unit: 2,
+    sceneKey: SCENE_KEYS.ROOM_2_3,
+    shortTitle: 'Sala 2.3',
+    title: 'Cruce de Pulsos',
+    topic: 'Interferencia Constructiva y Destructiva',
+    radioIntro:
+      '«Dos barreras de ondas bloquean el laboratorio: primero anulá la onda de +6 cm (0 cm) para bajar la barrera; luego reforzá +4 cm hasta +8 cm.»',
+    bookletSection: 'Unidad 2 · Principio de superposición e Interferencia',
+    bookletHint:
+      'Cresta + valle igual se anulan (interferencia destructiva). Cresta + cresta se suman (interferencia constructiva).',
+    lawTitle: 'Cuando dos ondas se cruzan, sus alturas se suman',
+    lawText:
+      'Para apagar la barrera de +6 cm necesitaste un pulso opuesto de -6 cm (interferencia destructiva, como los auriculares con cancelación de ruido). Luego sumaste +4 cm a otra cresta de +4 cm para duplicar la altura hasta +8 cm (interferencia constructiva).',
+    lawTakeaway:
+      'En la superposición, crestas iguales se refuerzan (constructiva) y cresta con valle igual se cancelan (destructiva).',
+    nextRoom: '2.4'
+  },
+  {
+    id: '2.4',
+    unit: 2,
+    sceneKey: SCENE_KEYS.ROOM_2_4,
+    shortTitle: 'Sala 2.4',
+    title: 'La Cuerda Estacionaria',
+    topic: 'Reflexión, Ondas Estacionarias: Nodos y Antinodos',
+    radioIntro:
+      '«Sintonizá la frecuencia de la cuerda fija para formar exactamente 3 panzas (antinodos) que toquen los 3 sensores a la vez.»',
+    bookletSection: 'Unidad 2 · Reflexión y Ondas Estacionarias',
+    bookletHint:
+      'Al duplicar o triplicar la frecuencia fundamental aparecen 2 o 3 panzas (antinodos) separadas por puntos quietos llamados nodos.',
+    lawTitle: 'Puntos que vibran al máximo y puntos quietos en la misma cuerda',
+    lawText:
+      'Al rebotar la onda en los extremos fijos, la onda que va y la que vuelve interfieren creando una onda estacionaria. Al triplicar la frecuencia inicial (3 Hz) aparecieron 3 antinodos de vibración máxima y 4 nodos completamente quietos.',
+    lawTakeaway:
+      'En una onda estacionaria los nodos nunca se mueven (interferencia destructiva) y los antinodos vibran al máximo (constructiva).'
+  }
+];
+
+export const ALL_ROOMS: RoomMeta[] = [...UNIT1_ROOMS, ...UNIT2_ROOMS];
+
+export function getRoomsForUnit(unit: number): RoomMeta[] {
+  return ALL_ROOMS.filter((room) => room.unit === unit);
+}
+
 export interface TourStopMeta {
   unit: number;
   title: string;
@@ -109,8 +203,8 @@ export interface TourStopMeta {
 }
 
 export const TOUR_STOPS: TourStopMeta[] = [
-  { unit: 1, title: 'Magnitudes y Unidades', setting: 'Costanera + Luna', unlocked: true },
-  { unit: 2, title: 'Vibraciones y Ondas', setting: 'Taller de Relojería', unlocked: false },
+  { unit: 1, title: 'Magnitudes y Unidades', setting: 'Costanera + Patio + Luna', unlocked: true },
+  { unit: 2, title: 'Vibraciones y Ondas', setting: 'Relojería + Rambla + Lab', unlocked: true },
   { unit: 3, title: 'Sonido y Música', setting: 'Teatro El Círculo', unlocked: false },
   { unit: 4, title: 'Ondas Electromagnéticas', setting: 'Estación Orbital', unlocked: false },
   { unit: 5, title: 'Luz y Color', setting: 'Atardecer Paraná', unlocked: false },
@@ -122,7 +216,7 @@ export const TOUR_STOPS: TourStopMeta[] = [
 ];
 
 export function getRoomMeta(id: RoomId): RoomMeta {
-  const found = UNIT1_ROOMS.find((room) => room.id === id);
+  const found = ALL_ROOMS.find((room) => room.id === id);
   if (!found) {
     throw new Error(`Unknown room id: ${id}`);
   }
@@ -136,12 +230,11 @@ export function getSceneForRoom(id: RoomId): string {
 export function parseQrTarget(search: string): RoomId | null {
   const params = new URLSearchParams(search);
   const sala = params.get('sala')?.trim();
-  if (sala === '1.1' || sala === '1.2' || sala === '1.3') {
-    return sala;
+  if (sala && (ALL_ROOM_IDS as readonly string[]).includes(sala)) {
+    return sala as RoomId;
   }
   const unidad = params.get('unidad')?.trim();
-  if (unidad === '1') {
-    return '1.1';
-  }
+  if (unidad === '1') return '1.1';
+  if (unidad === '2') return '2.1';
   return null;
 }
