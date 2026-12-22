@@ -237,54 +237,94 @@ class OverlayManager {
     this.wireMuteButton(bar.querySelector('#btn-mute-hub') as HTMLButtonElement);
     this.wireFullscreenButton(bar.querySelector('#btn-fs-hub') as HTMLButtonElement);
 
-    const panel = document.createElement('div');
-    panel.className = 'hub-panel';
-
-    const sub = document.createElement('div');
-    sub.className = 'hub-subhead';
-    sub.innerHTML = `
-      <span><strong>Parada 1 · Unidad 1:</strong> Magnitudes y Unidades</span>
-      <span>${completed}/3 salas completadas</span>
+    // Compact 16-bit arcade launch button at bottom so Rosario + Línea K shine unobstructed!
+    const launchBtn = document.createElement('button');
+    launchBtn.type = 'button';
+    launchBtn.className = 'hub-launch-btn';
+    launchBtn.innerHTML = `
+      <span class="hlb-play">▶ ELEGIR SALA</span>
+      <span class="hlb-meta">Unidad 1 · ${completed}/3</span>
     `;
-    panel.appendChild(sub);
 
-    const roomsGrid = document.createElement('div');
-    roomsGrid.className = 'hub-rooms';
-    for (const room of UNIT1_ROOMS) {
-      const done = progress.isRoomCompleted(room.id);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `room-card${done ? ' done' : ''}`;
-      card.innerHTML = `
-        <div class="rc-top">
-          <span>${room.shortTitle}</span>
-          <span>${done ? '✓ COMPLETADA' : 'JUGAR →'}</span>
-        </div>
-        <div class="rc-name">${room.title}</div>
-        <div class="rc-sub">${room.topic}</div>
+    const openStageSelect = () => {
+      this.modalSlot.innerHTML = '';
+      const bd = document.createElement('div');
+      bd.className = 'modal-backdrop';
+
+      const panel = document.createElement('div');
+      panel.className = 'hub-panel hub-modal';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', 'Seleccionar sala');
+
+      const sub = document.createElement('div');
+      sub.className = 'hub-subhead';
+      sub.innerHTML = `
+        <span><strong>Parada 1 · Unidad 1:</strong> Magnitudes y Unidades</span>
+        <span class="hub-sub-right">
+          <span>${completed}/3 completadas</span>
+          <button class="hud-btn hub-close-btn" type="button" aria-label="Cerrar menú">✕</button>
+        </span>
       `;
-      card.addEventListener('click', () => {
-        sfx.unlock();
-        sfx.switchClick();
-        onSelectRoom(room.id);
+      panel.appendChild(sub);
+
+      const roomsGrid = document.createElement('div');
+      roomsGrid.className = 'hub-rooms';
+      for (const room of UNIT1_ROOMS) {
+        const done = progress.isRoomCompleted(room.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `room-card${done ? ' done' : ''}`;
+        card.innerHTML = `
+          <div class="rc-top">
+            <span>${room.shortTitle}</span>
+            <span>${done ? '✓ COMPLETADA' : 'JUGAR →'}</span>
+          </div>
+          <div class="rc-name">${room.title}</div>
+          <div class="rc-sub">${room.topic}</div>
+        `;
+        card.addEventListener('click', () => {
+          sfx.unlock();
+          sfx.switchClick();
+          bd.remove();
+          onSelectRoom(room.id);
+        });
+        roomsGrid.appendChild(card);
+      }
+      panel.appendChild(roomsGrid);
+
+      const stops = document.createElement('div');
+      stops.className = 'hub-stops';
+      for (const stop of TOUR_STOPS) {
+        const pill = document.createElement('span');
+        pill.className = `stop-pill${stop.unlocked ? ' active' : ''}`;
+        pill.textContent = stop.unlocked
+          ? `U${stop.unit} · ${stop.title}`
+          : `U${stop.unit} · Próxima`;
+        stops.appendChild(pill);
+      }
+      panel.appendChild(stops);
+
+      bd.appendChild(panel);
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd) {
+          sfx.switchClick();
+          bd.remove();
+        }
       });
-      roomsGrid.appendChild(card);
-    }
-    panel.appendChild(roomsGrid);
+      sub.querySelector('.hub-close-btn')!.addEventListener('click', () => {
+        sfx.switchClick();
+        bd.remove();
+      });
+      this.modalSlot.appendChild(bd);
+    };
 
-    const stops = document.createElement('div');
-    stops.className = 'hub-stops';
-    for (const stop of TOUR_STOPS) {
-      const pill = document.createElement('span');
-      pill.className = `stop-pill${stop.unlocked ? ' active' : ''}`;
-      pill.textContent = stop.unlocked
-        ? `U${stop.unit} · ${stop.title}`
-        : `U${stop.unit} · Próxima parada`;
-      stops.appendChild(pill);
-    }
-    panel.appendChild(stops);
-
-    this.deckSlot.appendChild(panel);
+    launchBtn.addEventListener('click', () => {
+      sfx.unlock();
+      sfx.switchClick();
+      openStageSelect();
+    });
+    this.deckSlot.appendChild(launchBtn);
   }
 
   public mountRoomHud(
