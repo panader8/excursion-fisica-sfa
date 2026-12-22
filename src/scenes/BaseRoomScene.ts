@@ -88,7 +88,7 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     this.player = new PlayerController(this, this.lighting, cfg.player);
     this.physics.add.collider(this.player.sprite, this.platforms);
 
-    // Initialize camera centered cleanly around spawn, then run gentle establishing pan to exit gate
+    // Initialize camera centered cleanly around spawn; start establishing pan once Handy is dismissed
     const maxScroll = Math.max(0, cfg.worldWidth - VIRTUAL_WIDTH);
     this.camFloatX = Phaser.Math.Clamp(
       cfg.player.x + 28 - VIRTUAL_WIDTH / 2,
@@ -98,12 +98,18 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     this.cameras.main.scrollX = Math.round(this.camFloatX);
     this.introStartX = this.camFloatX;
     this.introEndX = maxScroll;
-    this.introPanActive = maxScroll > 20;
+    this.introPanActive = false;
     this.introPanElapsedMs = 0;
 
     this.hud = overlay.mountRoomHud(this.roomMeta, this.player.input, {
       onHub: () => this.scene.start(SCENE_KEYS.HUB),
-      onReset: () => this.scene.restart()
+      onReset: () => this.scene.restart(),
+      onRadioDismiss: () => {
+        if (maxScroll > 20) {
+          this.introPanActive = true;
+          this.introPanElapsedMs = 0;
+        }
+      }
     });
 
     this.events.once('shutdown', () => {

@@ -237,7 +237,7 @@ class OverlayManager {
   public mountRoomHud(
     room: RoomMeta,
     input: InputController,
-    opts: { onHub: () => void; onReset: () => void }
+    opts: { onHub: () => void; onReset: () => void; onRadioDismiss?: () => void }
   ): RoomHudHandle {
     this.topSlot.innerHTML = '';
     this.deckSlot.innerHTML = '';
@@ -305,7 +305,7 @@ class OverlayManager {
       this.openBookletModal(room);
     });
 
-    // Handy Radio Bar
+    // Handy Full-Screen Briefing Modal (blocks play until user reads and clicks OK)
     let radioEl: HTMLDivElement | null = null;
     const dismissRadio = () => {
       if (radioEl) {
@@ -315,19 +315,30 @@ class OverlayManager {
     };
     const showRadio = (text: string) => {
       dismissRadio();
-      const el = document.createElement('div');
-      el.className = 'radio-bar';
-      el.innerHTML = `
-        <span class="radio-tag">((•)) HANDY</span>
-        <span class="radio-text">${text}</span>
-        <button class="radio-close" type="button">OK</button>
+      input.clearTouch();
+      const backdrop = document.createElement('div');
+      backdrop.className = 'radio-backdrop';
+      backdrop.innerHTML = `
+        <div class="radio-modal" role="dialog" aria-modal="true" aria-label="Mensaje del Handy">
+          <div class="radio-header">
+            <span class="radio-tag"><span class="radio-dot"></span> ((•)) HANDY · CONSIGNA</span>
+            <span class="radio-room-pill">${room.shortTitle} · ${room.title}</span>
+          </div>
+          <p class="radio-text">${text}</p>
+          <div class="radio-footer">
+            <span class="radio-topic">Tema: ${room.topic}</span>
+            <button class="radio-close" type="button">OK</button>
+          </div>
+        </div>
       `;
-      el.querySelector('.radio-close')!.addEventListener('click', () => {
+      backdrop.querySelector('.radio-close')!.addEventListener('click', () => {
         sfx.unlock();
+        sfx.switchClick();
         dismissRadio();
+        opts.onRadioDismiss?.();
       });
-      this.deckSlot.insertBefore(el, this.deckSlot.firstChild);
-      radioEl = el;
+      this.modalSlot.appendChild(backdrop);
+      radioEl = backdrop;
       sfx.radioBeep();
     };
 
