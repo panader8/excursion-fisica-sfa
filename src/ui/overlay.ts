@@ -41,6 +41,29 @@ export interface RoomHudHandle {
   showComplete: (onNext?: () => void, onRetry?: () => void) => void;
 }
 
+function setFormattedArrowText(target: HTMLElement, text: string): void {
+  if (!text.includes('←') && !text.includes('→')) {
+    target.textContent = text;
+    return;
+  }
+  target.textContent = '';
+  const parts = text.split(/(←|→)/g);
+  for (const part of parts) {
+    if (part === '←' || part === '→') {
+      const span = document.createElement('span');
+      span.className = `vec-arrow ${part === '←' ? 'left' : 'right'}`;
+      span.setAttribute('aria-label', part === '←' ? 'izquierda' : 'derecha');
+      span.innerHTML =
+        part === '←'
+          ? '<svg viewBox="0 0 22 14" aria-hidden="true"><path d="M21 7H4M10 1.5L3 7l7 5.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : '<svg viewBox="0 0 22 14" aria-hidden="true"><path d="M1 7h17M12 1.5L19 7l-7 5.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      target.appendChild(span);
+    } else if (part) {
+      target.appendChild(document.createTextNode(part));
+    }
+  }
+}
+
 class OverlayManager {
   private appEl: HTMLElement;
   private topSlot: HTMLElement;
@@ -73,7 +96,8 @@ class OverlayManager {
     el.className = `world-label ${variant}`;
     const textSpan = document.createElement('span');
     textSpan.className = 'label-text';
-    textSpan.textContent = text;
+    setFormattedArrowText(textSpan, text);
+    let currentText = text;
     const promptSpan = document.createElement('span');
     promptSpan.className = 'label-prompt';
     promptSpan.setAttribute('aria-hidden', 'true');
@@ -127,7 +151,10 @@ class OverlayManager {
     return {
       el,
       setText(next: string) {
-        if (textSpan.textContent !== next) textSpan.textContent = next;
+        if (currentText !== next) {
+          currentText = next;
+          setFormattedArrowText(textSpan, next);
+        }
       },
       setWorldPos(worldX: number, worldY: number, camera?: Phaser.Cameras.Scene2D.Camera) {
         const sx = camera ? worldX - camera.scrollX : worldX;
@@ -299,7 +326,7 @@ class OverlayManager {
       for (const item of items) {
         const chip = document.createElement('span');
         chip.className = `tech-chip ${item.tone ?? 'accent'}`;
-        chip.textContent = item.text;
+        setFormattedArrowText(chip, item.text);
         techBoard.appendChild(chip);
       }
     };

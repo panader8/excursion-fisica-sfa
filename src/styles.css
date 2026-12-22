@@ -388,6 +388,30 @@ body {
   box-shadow: none;
 }
 
+/* Crisp oversized vector direction arrows inside tech chips & world labels */
+.vec-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.05em;
+  margin: 0 0.14em;
+  vertical-align: -0.14em;
+  flex-shrink: 0;
+}
+
+.vec-arrow svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.label-text {
+  display: inline-flex;
+  align-items: center;
+}
+
 @media (max-height: 450px) {
   #hud-top-slot {
     gap: 4px;
