@@ -11,9 +11,9 @@
   --amber: #facc15;
   --mint: #34d399;
   --coral: #fb7185;
-  --font-arcade: 'Press Start 2P', ui-monospace, monospace;
-  --font-ui: 'Pixelify Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Pixelify Sans', ui-monospace, Consolas, monospace;
+  --font-arcade: 'Silkscreen', ui-monospace, monospace;
+  --font-ui: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Chakra Petch', ui-monospace, Consolas, monospace;
 }
 
 *,
@@ -654,13 +654,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 0;
   background: #0c2654;
   border: 2px solid #38bdf8;
   color: #fde047;
   font-family: var(--font-arcade);
-  font-size: clamp(9px, 1.25vw, 11.5px);
+  font-size: clamp(11px, 1.45vw, 14px);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-shadow: 2px 2px 0 #070b16;
@@ -711,14 +711,14 @@ body {
 .radio-close {
   flex-shrink: 0;
   min-width: 128px;
-  padding: 12px 28px;
+  padding: 10px 28px;
   border-radius: 2px;
   border: 3px solid #070b16;
   background: #eab308;
   color: #070b16;
   font-family: var(--font-arcade);
   font-weight: 700;
-  font-size: clamp(12px, 1.6vw, 15px);
+  font-size: clamp(14px, 1.8vw, 18px);
   letter-spacing: 0.06em;
   cursor: pointer;
   box-shadow:
@@ -980,7 +980,7 @@ body {
   align-items: center;
   justify-content: space-between;
   font-family: var(--font-arcade);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #fde047;
   text-shadow: 2px 2px 0 #070b16;
@@ -1082,7 +1082,7 @@ body {
 
 .modal-card.complete .modal-kicker {
   font-family: var(--font-arcade);
-  font-size: clamp(9.5px, 1.3vw, 12px);
+  font-size: clamp(11.5px, 1.5vw, 14px);
   color: #fde047;
   text-shadow: 2px 2px 0 #070b16;
 }
@@ -1114,7 +1114,7 @@ body {
 
 .takeaway-tag {
   font-family: var(--font-arcade);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #6ee7b7;
