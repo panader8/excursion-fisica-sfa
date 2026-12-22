@@ -52,12 +52,20 @@ export abstract class BaseRoomScene extends Phaser.Scene {
   protected roomDone = false;
 
   private camFloatX = 0;
-  private panOverrideX: number | null = null;
-  private panTimerMs = 0;
+  private panActive = false;
+  private panElapsedMs = 0;
+  private panStartCamX = 0;
+  private panEndCamX = 0;
+  private panStartFocusX = 0;
+  private panTargetWorldX = 0;
+  private panOutMs = 700;
+  private panHoldMs = 1100;
+  private panBackMs = 650;
   private introPanActive = false;
   private introPanElapsedMs = 0;
   private introStartX = 0;
   private introEndX = 0;
+  private introStartFocusX = 0;
   private anchoredLabels: AnchoredLabel[] = [];
 
   private stageEl: HTMLElement | null = null;
@@ -67,8 +75,8 @@ export abstract class BaseRoomScene extends Phaser.Scene {
   protected initRoomBase(cfg: RoomInitConfig): void {
     this.roomDone = false;
     this.worldWidth = cfg.worldWidth;
-    this.panOverrideX = null;
-    this.panTimerMs = 0;
+    this.panActive = false;
+    this.panElapsedMs = 0;
     this.anchoredLabels = [];
     this.roomMeta = getRoomMeta(cfg.roomId);
     this.stageEl = document.getElementById('stage');
@@ -105,14 +113,16 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     this.cameras.main.scrollX = Math.round(this.camFloatX);
     this.introStartX = this.camFloatX;
     this.introEndX = maxScroll;
+    this.introStartFocusX = cfg.player.x + 20;
     this.introPanActive = false;
     this.introPanElapsedMs = 0;
+    this.applyPortraitPanForFocus(this.introStartFocusX, true);
 
     this.hud = overlay.mountRoomHud(this.roomMeta, this.player.input, {
       onHub: () => this.scene.start(SCENE_KEYS.HUB),
       onReset: () => this.scene.restart(),
       onRadioDismiss: () => {
-        if (maxScroll > 20) {
+        if (maxScroll > 20 || this.isPortraitZoomed()) {
           this.introPanActive = true;
           this.introPanElapsedMs = 0;
         }
@@ -178,15 +188,52 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     return bodyRect;
   }
 
+  private isPortraitZoomed(): boolean {
+    if (!this.stageEl || !this.stageFrameEl) return false;
+    return this.stageEl.clientWidth > this.stageFrameEl.clientWidth + 2;
+  }
+
+  private computePortraitPan(focusWorldX: number, camScrollX: number): number | null {
+    if (!this.stageEl || !this.stageFrameEl) return null;
+    const frameW = this.stageFrameEl.clientWidth;
+    const stageW = this.stageEl.clientWidth;
+    if (stageW <= frameW + 2) return null;
+    const minPan = frameW - stageW;
+    const focusScreenPx = ((focusWorldX - camScrollX) / VIRTUAL_WIDTH) * stageW;
+    return Phaser.Math.Clamp(frameW / 2 - focusScreenPx, minPan, 0);
+  }
+
+  private applyPortraitPanForFocus(focusWorldX: number, instant: boolean, dt = 0): void {
+    if (!this.stageEl || !this.stageFrameEl) return;
+    const targetPan = this.computePortraitPan(focusWorldX, this.cameras.main.scrollX);
+    if (targetPan !== null) {
+      this.portraitPanX = instant
+        ? targetPan
+        : Phaser.Math.Linear(this.portraitPanX, targetPan, Math.min(1, dt * 6));
+      this.stageEl.style.transform = `translate3d(${Math.round(this.portraitPanX)}px, 0, 0)`;
+    } else if (this.stageEl.style.transform) {
+      this.portraitPanX = 0;
+      this.stageEl.style.transform = '';
+    }
+  }
+
   /**
    * Smoothly pans the camera to show an off-screen cause-and-effect payoff (e.g. gate opening),
    * holding clearly on the target before returning to the player.
    */
-  protected panCameraBriefly(targetWorldX: number, durationMs = 1750): void {
+  protected panCameraBriefly(targetWorldX: number, durationMs = 1100): void {
     const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
-    if (maxScroll <= 4) return;
-    this.panOverrideX = Phaser.Math.Clamp(targetWorldX - VIRTUAL_WIDTH / 2, 0, maxScroll);
-    this.panTimerMs = Math.max(durationMs, 1750);
+    if (maxScroll <= 4 && !this.isPortraitZoomed()) return;
+    this.introPanActive = false;
+    this.panActive = true;
+    this.panElapsedMs = 0;
+    this.panStartCamX = this.camFloatX;
+    this.panEndCamX = Phaser.Math.Clamp(targetWorldX - VIRTUAL_WIDTH / 2, 0, maxScroll);
+    this.panStartFocusX = this.player.sprite.x + this.player.facing * 20;
+    this.panTargetWorldX = targetWorldX;
+    this.panOutMs = 700;
+    this.panHoldMs = Math.max(durationMs, 1100);
+    this.panBackMs = 650;
   }
 
   protected shakeMicro(intensity = 0.006, durationMs = 110): void {
@@ -205,8 +252,14 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     // Smooth establishing pan to exit gate on room start (immediately skippable on any input)
     const dt = Math.min(delta, 50) / 1000;
     const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
-    let targetX: number;
-    let useInstantSnap = false;
+    const liveFocusX = this.player.sprite.x + this.player.facing * 20;
+    const liveCamTargetX = Phaser.Math.Clamp(
+      this.player.sprite.x + this.player.facing * 26 - VIRTUAL_WIDTH / 2,
+      0,
+      maxScroll
+    );
+    let introProg: number | null = null;
+    let panFocusX: number | null = null;
 
     if (this.introPanActive) {
       const playerInteracted =
@@ -218,81 +271,76 @@ export abstract class BaseRoomScene extends Phaser.Scene {
         this.introPanElapsedMs += Math.min(delta, 50);
         const holdStart = 320;
         const panOutDur = 1150;
-        const holdEnd = 550;
+        const holdEnd = 650;
         const panBackDur = 900;
         const t = this.introPanElapsedMs;
 
         if (t < holdStart) {
-          this.camFloatX = this.introStartX;
+          introProg = 0;
         } else if (t < holdStart + panOutDur) {
           const p = (t - holdStart) / panOutDur;
-          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
-          this.camFloatX = Phaser.Math.Linear(this.introStartX, this.introEndX, eased);
+          introProg = 0.5 - 0.5 * Math.cos(p * Math.PI);
         } else if (t < holdStart + panOutDur + holdEnd) {
-          this.camFloatX = this.introEndX;
+          introProg = 1;
         } else if (t < holdStart + panOutDur + holdEnd + panBackDur) {
           const p = (t - holdStart - panOutDur - holdEnd) / panBackDur;
-          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
-          this.camFloatX = Phaser.Math.Linear(this.introEndX, this.introStartX, eased);
+          introProg = 1 - (0.5 - 0.5 * Math.cos(p * Math.PI));
         } else {
-          this.camFloatX = this.introStartX;
+          introProg = 0;
           this.introPanActive = false;
         }
-        targetX = this.camFloatX;
-        useInstantSnap = true;
+        this.camFloatX = Phaser.Math.Linear(this.introStartX, this.introEndX, introProg);
       }
     }
 
     if (!this.introPanActive) {
-      if (this.panTimerMs > 0 && this.panOverrideX !== null) {
-        this.panTimerMs = Math.max(0, this.panTimerMs - delta);
-        targetX = this.panOverrideX;
-        if (this.panTimerMs <= 0) this.panOverrideX = null;
+      if (this.panActive) {
+        this.panElapsedMs += Math.min(delta, 50);
+        const t = this.panElapsedMs;
+        if (t < this.panOutMs) {
+          const p = t / this.panOutMs;
+          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
+          this.camFloatX = Phaser.Math.Linear(this.panStartCamX, this.panEndCamX, eased);
+          panFocusX = Phaser.Math.Linear(this.panStartFocusX, this.panTargetWorldX, eased);
+        } else if (t < this.panOutMs + this.panHoldMs) {
+          this.camFloatX = this.panEndCamX;
+          panFocusX = this.panTargetWorldX;
+        } else if (t < this.panOutMs + this.panHoldMs + this.panBackMs) {
+          const p = (t - this.panOutMs - this.panHoldMs) / this.panBackMs;
+          const eased = 0.5 - 0.5 * Math.cos(p * Math.PI);
+          this.camFloatX = Phaser.Math.Linear(this.panEndCamX, liveCamTargetX, eased);
+          panFocusX = Phaser.Math.Linear(this.panTargetWorldX, liveFocusX, eased);
+        } else {
+          this.camFloatX = liveCamTargetX;
+          panFocusX = liveFocusX;
+          this.panActive = false;
+        }
       } else {
-        const lookAhead = this.player.facing * 26;
-        targetX = Phaser.Math.Clamp(
-          this.player.sprite.x + lookAhead - VIRTUAL_WIDTH / 2,
-          0,
-          maxScroll
-        );
-      }
-      if (!useInstantSnap) {
-        const lerpRate = this.panTimerMs > 0 && this.panOverrideX !== null ? 7.5 : 5.2;
-        this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * lerpRate));
+        this.camFloatX = Phaser.Math.Linear(this.camFloatX, liveCamTargetX, Math.min(1, dt * 5.2));
       }
     }
     this.cameras.main.scrollX = Math.round(this.camFloatX);
 
     // Portrait mobile zoom-pan: when #stage is wider than #stage-frame (50dvh zoomed 16:9),
-    // smoothly translate #stage horizontally to keep player or intro pan cleanly centered!
-    if (this.stageEl && this.stageFrameEl) {
-      const frameW = this.stageFrameEl.clientWidth;
-      const stageW = this.stageEl.clientWidth;
-      if (stageW > frameW + 2) {
-        const minPan = frameW - stageW;
-        let targetPan: number;
-        if (this.introPanActive && this.introEndX > this.introStartX) {
-          const prog = Phaser.Math.Clamp(
-            (this.camFloatX - this.introStartX) / (this.introEndX - this.introStartX),
-            0,
-            1
-          );
-          targetPan = minPan * prog;
-          this.portraitPanX = targetPan;
-        } else {
-          const focusWorldX =
-            this.panTimerMs > 0 && this.panOverrideX !== null
-              ? this.panOverrideX + VIRTUAL_WIDTH / 2
-              : this.player.sprite.x + this.player.facing * 20;
-          const focusScreenPx = ((focusWorldX - this.cameras.main.scrollX) / VIRTUAL_WIDTH) * stageW;
-          targetPan = Phaser.Math.Clamp(frameW / 2 - focusScreenPx, minPan, 0);
-          const portraitLerp = this.panTimerMs > 0 && this.panOverrideX !== null ? 7.5 : 6;
-          this.portraitPanX = Phaser.Math.Linear(this.portraitPanX, targetPan, Math.min(1, dt * portraitLerp));
+    // smoothly translate #stage horizontally to keep player, intro pan, or gate pan cleanly centered!
+    if (introProg !== null) {
+      if (this.stageEl && this.stageFrameEl) {
+        const frameW = this.stageFrameEl.clientWidth;
+        const stageW = this.stageEl.clientWidth;
+        if (stageW > frameW + 2) {
+          const minPan = frameW - stageW;
+          const startPan = this.computePortraitPan(this.introStartFocusX, Math.round(this.introStartX)) ?? 0;
+          this.portraitPanX = Phaser.Math.Linear(startPan, minPan, introProg);
+          this.stageEl.style.transform = `translate3d(${Math.round(this.portraitPanX)}px, 0, 0)`;
+        } else if (this.stageEl.style.transform) {
+          this.portraitPanX = 0;
+          this.stageEl.style.transform = '';
         }
-        this.stageEl.style.transform = `translate3d(${Math.round(this.portraitPanX)}px, 0, 0)`;
-      } else if (this.stageEl.style.transform) {
-        this.stageEl.style.transform = '';
       }
+    } else if (panFocusX !== null) {
+      this.applyPortraitPanForFocus(panFocusX, true);
+    } else {
+      this.applyPortraitPanForFocus(liveFocusX, false, dt);
     }
 
     // Keep all static world labels projected cleanly through the scrolling camera
