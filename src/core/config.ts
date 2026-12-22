@@ -68,16 +68,16 @@ export const UNIT1_ROOMS: RoomMeta[] = [
     id: '1.2',
     sceneKey: SCENE_KEYS.ROOM_1_2,
     shortTitle: 'Sala 1.2',
-    title: 'La Cinchada de Vectores',
+    title: 'La Cinchada del Patio',
     topic: 'Fuerzas colineales y prefijo kilo-',
     radioIntro:
-      '«El motor tira con ← 200 N. Acoplá cápsulas para equilibrar (0 N) y subir al interruptor; luego lográ 100 N → exactos.»',
+      '«¡Cinchada en el patio! El equipo izquierdo tira con ← 200 N. Sumá compañeros a tu soga para ganar con exactamente 100 N → sin romperla.»',
     bookletSection: 'Unidad 1 · Prefijos del SI y Vectores colineales',
     bookletHint:
-      'Repasá el prefijo kilo- (k = ×1000) y la suma/resta de fuerzas en la misma recta: igual sentido se suman, opuestos se restan.',
+      'Repasá el prefijo kilo- (k = ×1000) y el Ejemplo resuelto 4 (la cinchada): fuerzas del mismo sentido se suman y sentidos opuestos se restan.',
     lawTitle: 'En una fuerza importa cuánto tirás… y hacia dónde',
     lawText:
-      'Cuando dos fuerzas tiran para el mismo lado se ayudan; cuando tiran en sentidos opuestos compiten y se compensan. Por eso pudiste frenar el carro en equilibrio y después moverlo con la fuerza justa.',
+      'En la cinchada, las fuerzas que tiran para el mismo lado se suman y las que tiran en sentidos opuestos se restan. Con los dos compañeros de 120 N y 80 N empatabas en 0 N; para ganar con 100 N → justos necesitabas sumar 120 N y 0,18 kN (180 N).',
     lawTakeaway:
       'Ojo con los prefijos como “kilo” (kN): esconden un ×1000 adentro. Una fuerza que parece chiquita escrita en kilonewtons puede ser la más grande de todas.',
     nextRoom: '1.3'

@@ -5,121 +5,101 @@ import { burstParticles, type DynamicLightHandle } from '../core/lighting';
 import { overlay, type WorldLabelHandle } from '../ui/overlay';
 import { BaseRoomScene } from './BaseRoomScene';
 
-interface ForceCapsule {
+interface TugAlly {
   id: '1' | '2' | '3';
   labelText: string;
   forceN: number;
-  attached: boolean;
+  homeX: number;
+  homeY: number;
+  pulling: boolean;
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
   label: WorldLabelHandle;
-  homeX: number;
-  homeY: number;
 }
 
 const WORLD_WIDTH = 520;
-const FLOOR_Y = 148; // 32px foundation below — clears mobile thumb zones cleanly!
-const LEDGE_Y = 122; // 26 px step from floor (max jump 40.3px)
-const RAIL_Y = 110;
-const CART_TOP_Y = 100; // 22 px step from left ledge
-const BALCONY_Y = 72; // 28 px step from centered carriage (50px from ledge -> unreachable without FR = 0 N!)
-const MOTOR_FORCE_LEFT_N = 200;
-const SENSOR_X = 420;
-const GATE_X = 462;
+const FLOOR_Y = 148;
+const ROPE_Y = FLOOR_Y - 12;
+const LEFT_TEAM_N = 200;
+const TARGET_NET_N = 100;
+const CENTER_X = 192;
+const GOAL_X = 248;
+const LOSE_X = 138;
+const GATE_X = 468;
 
 export class Room12VectorsScene extends BaseRoomScene {
-  private capsules: ForceCapsule[] = [];
-  private cartX = 136;
-  private cartVx = 0;
+  private allies: TugAlly[] = [];
+  private knotX = LOSE_X;
+  private knotVx = 0;
 
-  private cartSprite!: Phaser.GameObjects.Image;
-  private cartTop!: Phaser.GameObjects.Rectangle;
-  private cartTopBody!: Phaser.Physics.Arcade.StaticBody;
-  private vecGfx!: Phaser.GameObjects.Graphics;
-
-  private upperSwitch!: Phaser.GameObjects.Image;
-  private sensorSprite!: Phaser.GameObjects.Image;
+  private ropeGfx!: Phaser.GameObjects.Graphics;
+  private rivals: Phaser.GameObjects.Image[] = [];
   private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
-
-  private phase1Light!: DynamicLightHandle;
-  private phase2Light!: DynamicLightHandle;
   private gateLight!: DynamicLightHandle;
 
-  private phase1Done = false;
-  private phase2Done = false;
+  private winDone = false;
   private gateOpen = false;
-  private overloadCooldown = 0;
   private overloadFlashTimer = 0;
+  private overloadSfxCooldown = 0;
 
   constructor() {
     super(SCENE_KEYS.ROOM_1_2);
   }
 
   public create(): void {
-    this.capsules = [];
-    this.cartX = 136;
-    this.cartVx = 0;
-    this.phase1Done = false;
-    this.phase2Done = false;
+    this.allies = [];
+    this.rivals = [];
+    this.knotX = LOSE_X;
+    this.knotVx = 0;
+    this.winDone = false;
     this.gateOpen = false;
-    this.overloadCooldown = 0;
     this.overloadFlashTimer = 0;
+    this.overloadSfxCooldown = 0;
 
     this.initRoomBase({
       roomId: '1.2',
       worldWidth: WORLD_WIDTH,
       gravityY: PHYSICS.EARTH_GRAVITY,
-      bgColor: '#c9d6e4',
-      player: { x: 40, y: FLOOR_Y - 12, visorColor: 0x38bdf8 }
+      bgColor: '#8ec5e8',
+      player: { x: 288, y: FLOOR_Y - 12 }
     });
 
-    this.drawParallaxBackground();
+    this.drawSchoolyardBackground();
 
-    // BAND 3: High-contrast industrial floor + one-way jump-through step ledge & upper balcony
-    this.addSolidPlatform(0, FLOOR_Y, WORLD_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y, 0x37455c, 0x94a3b8, 0xe2e8f0, false);
-    this.addSolidPlatform(156, LEDGE_Y, 60, 8, 0x475569, 0x94a3b8, 0xf1f5f9, true);
-    this.addSolidPlatform(226, BALCONY_Y, 88, 8, 0x475569, 0x94a3b8, 0xf1f5f9, true);
+    // BAND 3: Bright sunlit schoolyard patio tiles
+    this.addSolidPlatform(0, FLOOR_Y, WORLD_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y, 0x94a3b8, 0xe2e8f0, 0xf8fafc, false);
 
-    // Steel rail track
-    this.add.rectangle(242, RAIL_Y + 3, 356, 4, 0x475569).setDepth(7);
-    this.add.rectangle(242, RAIL_Y + 1, 356, 1, 0xf8fafc).setDepth(7);
+    // Patio tile seams + painted tug-of-war court lines (Left Lose, Center 0 N, Right Goal 100 N)
+    const court = this.add.graphics().setDepth(10);
+    court.fillStyle(0x64748b, 0.45);
+    for (let tx = 24; tx < WORLD_WIDTH; tx += 28) {
+      court.fillRect(tx, FLOOR_Y + 5, 1, VIRTUAL_HEIGHT - FLOOR_Y - 5);
+    }
+    // Subtle colored ground zones on patio floor
+    court.fillStyle(0xef4444, 0.22).fillRect(72, FLOOR_Y + 1, LOSE_X - 72, 4);
+    court.fillStyle(0x10b981, 0.28).fillRect(GOAL_X, FLOOR_Y + 1, 36, 4);
+    // Crisp painted court lines
+    court.fillStyle(0xef4444, 0.95).fillRect(LOSE_X - 1, FLOOR_Y, 2, 10);
+    court.fillStyle(0xf8fafc, 1).fillRect(CENTER_X - 1, FLOOR_Y, 2, 12);
+    court.fillStyle(0x10b981, 1).fillRect(GOAL_X - 1, FLOOR_Y, 3, 12);
 
-    // Fixed left electric winch motor pulling LEFT with 200 N (readout moved to top Tech Board)
-    this.add.image(44, RAIL_Y - 4, 'winch_motor').setDepth(11);
+    // Small green victory pennant pole right at GOAL_X so target line is unmistakable
+    court.fillStyle(0x0f172a, 1).fillRect(GOAL_X - 1, FLOOR_Y - 26, 2, 26);
+    court.fillStyle(0x10b981, 1).fillTriangle(GOAL_X + 1, FLOOR_Y - 26, GOAL_X + 14, FLOOR_Y - 21, GOAL_X + 1, FLOOR_Y - 16);
+    court.fillStyle(0xd1fae5, 1).fillRect(GOAL_X + 2, FLOOR_Y - 23, 5, 2);
 
-    // Wheeled moving carriage on rail + rideable one-way top collider
-    this.cartSprite = this.add.image(this.cartX, RAIL_Y - 3, 'rail_carriage').setDepth(12);
-    this.cartTop = this.add.rectangle(this.cartX, CART_TOP_Y, 52, 5, 0x000000, 0).setDepth(13);
-    this.physics.add.existing(this.cartTop, true);
-    this.cartTopBody = this.cartTop.body as Phaser.Physics.Arcade.StaticBody;
-    this.cartTopBody.checkCollision.down = false;
-    this.cartTopBody.checkCollision.left = false;
-    this.cartTopBody.checkCollision.right = false;
-    this.cartTopBody.checkCollision.up = true;
-    this.physics.add.collider(this.player.sprite, this.cartTop);
+    // Left rival team (2 classmates pulling LEFT with combined 200 N, faithful to Booklet Example 4)
+    for (const rx of [82, 104]) {
+      this.add.ellipse(rx, FLOOR_Y, 16, 4, 0x0f172a, 0.28).setDepth(15);
+      const rival = this.add.image(rx, FLOOR_Y - 12, 'tug_rival').setDepth(17);
+      this.rivals.push(rival);
+    }
 
-    // Mechanical Phase 1 switch on upper balcony (requires FR = 0 N)
-    this.upperSwitch = this.add.image(270, BALCONY_Y - 5, 'switch_off').setDepth(12);
-    this.phase1Light = this.lighting.addLight({
-      x: 270,
-      y: BALCONY_Y - 8,
-      color: 0xef4444,
-      radius: 26,
-      alpha: 0.34
-    });
+    // Braided tug-of-war rope + center bandana knot
+    this.ropeGfx = this.add.graphics().setDepth(19);
 
-    // Spring-loaded Force Impact Sensor on right end of rail (requires exact FR = 100 N →)
-    this.sensorSprite = this.add.image(SENSOR_X, RAIL_Y - 3, 'sensor_idle').setDepth(12);
-    this.phase2Light = this.lighting.addLight({
-      x: SENSOR_X,
-      y: RAIL_Y - 4,
-      color: 0xef4444,
-      radius: 28,
-      alpha: 0.36
-    });
-
-    // Framed Industrial Exit Gate on right main floor
+    // Framed Schoolyard Exit Gate on right
     this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
     this.gateDoor = this.add.image(GATE_X, FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
     this.physics.add.existing(this.gateDoor, true);
@@ -132,289 +112,248 @@ export class Room12VectorsScene extends BaseRoomScene {
       radius: 26,
       alpha: 0.34
     });
-    this.addAnchoredLabel('SALIDA', 494, FLOOR_Y - 24, 'dim');
+    this.addAnchoredLabel('SALIDA', 498, FLOOR_Y - 24, 'dim');
 
-    // Luminous scaled vector arrows (numerical readouts live cleanly in top Tech Board)
-    this.vecGfx = this.add.graphics().setDepth(26);
-
-    // BAND 4: 3 STRICTLY NEUTRAL IDENTICAL 26x16 CAPSULES (prefix trap: 0,18 kN = 180 N)
+    // BAND 4: 3 STRICTLY NEUTRAL IDENTICAL CLASSMATES (prefix trap: 0,18 kN = 180 N)
     const defs: Array<{ id: '1' | '2' | '3'; label: string; forceN: number; x: number }> = [
-      { id: '1', label: '→ 120 N', forceN: 120, x: 116 },
-      { id: '2', label: '→ 80 N', forceN: 80, x: 248 },
-      { id: '3', label: '→ 0,18 kN', forceN: 180, x: 372 }
+      { id: '1', label: '→ 120 N', forceN: 120, x: 326 },
+      { id: '2', label: '→ 80 N', forceN: 80, x: 374 },
+      { id: '3', label: '→ 0,18 kN', forceN: 180, x: 422 }
     ];
 
     for (const d of defs) {
-      const homeY = FLOOR_Y - 8;
-      const shadow = this.add.ellipse(d.x, FLOOR_Y, 24, 4, 0x0f172a, 0.32).setDepth(15);
+      const homeY = FLOOR_Y - 12;
+      const shadow = this.add.ellipse(d.x, FLOOR_Y, 16, 4, 0x0f172a, 0.28).setDepth(15);
       const sprite = this.add
-        .image(d.x, homeY, 'neutral_capsule')
+        .image(d.x, homeY, 'tug_ally_idle')
         .setDepth(18)
         .setInteractive({ useHandCursor: true });
-      const label = overlay.createWorldLabel(d.label, d.x, homeY - 19, 'crate');
-      const cap: ForceCapsule = {
+      const label = overlay.createWorldLabel(d.label, d.x, homeY - 22, 'crate');
+
+      const ally: TugAlly = {
         id: d.id,
         labelText: d.label,
         forceN: d.forceN,
-        attached: false,
+        homeX: d.x,
+        homeY,
+        pulling: false,
         sprite,
         shadow,
-        label,
-        homeX: d.x,
-        homeY
+        label
       };
-      sprite.on('pointerdown', () => {
-        if (!this.roomDone) this.toggleCapsule(cap);
-      });
-      label.setOnClick(() => {
-        if (!this.roomDone) this.toggleCapsule(cap);
-      });
-      this.capsules.push(cap);
-    }
-  }
-
-  private drawParallaxBackground(): void {
-    // BAND 1: Soft desaturated cool warehouse wall & skylights (scrollFactor 0.2)
-    const bg = this.add.graphics().setDepth(1).setScrollFactor(0.2);
-    bg.fillStyle(0xc9d6e4, 1).fillRect(-20, 0, 420, 92);
-    bg.fillStyle(0xd7e0ea, 1).fillRect(-20, 92, 420, 88);
-
-    for (const sx of [96, 224, 344]) {
-      bg.fillStyle(0xeef6fc, 1).fillRect(sx - 24, 8, 48, 16);
-      this.lighting.addLight({
-        x: sx,
-        y: 24,
-        color: 0xfef9c3,
-        radius: 66,
-        alpha: 0.14,
-        shape: 'cone',
-        depth: 2
-      });
+      sprite.on('pointerdown', () => this.toggleAlly(ally));
+      label.setOnClick(() => this.toggleAlly(ally));
+      this.allies.push(ally);
     }
 
-    // BAND 2: Muted cool steel girders & trusses (scrollFactor 0.5, no dark outlines)
-    const mid = this.add.graphics().setDepth(3).setScrollFactor(0.5);
-    mid.fillStyle(0xa9bacd, 1);
-    for (const px of [70, 210, 350, 460]) {
-      mid.fillRect(px - 5, 0, 10, FLOOR_Y);
+    this.input.keyboard?.on('keydown-R', () => this.scene.restart());
+  }
+
+  private drawSchoolyardBackground(): void {
+    // BAND 1: Bright Rosario morning sky gradient + sun + soft clouds
+    const sky = this.add.graphics().setDepth(0).setScrollFactor(0.15);
+    const skyBands = [0x589fd2, 0x6fb2df, 0x89c4ea, 0xa5d5f3, 0xc3e5f9];
+    skyBands.forEach((col, i) => {
+      sky.fillStyle(col, 1).fillRect(-40, i * 24, WORLD_WIDTH + 120, 26);
+    });
+    // Sun
+    sky.fillStyle(0xfef08a, 0.35).fillCircle(320, 32, 22);
+    sky.fillStyle(0xfef9c3, 1).fillCircle(320, 32, 12);
+    // Fluffy pixel clouds
+    sky.fillStyle(0xffffff, 0.86);
+    for (const [cx, cy, cw] of [
+      [56, 30, 34],
+      [176, 22, 42],
+      [272, 36, 30],
+      [392, 26, 38]
+    ]) {
+      sky.fillRect(cx, cy, cw, 6);
+      sky.fillRect(cx + 6, cy - 4, cw - 12, 5);
     }
-    mid.fillStyle(0x9cb0c5, 1).fillRect(-20, 32, 560, 4);
-    mid.lineStyle(1, 0xb2c2d4, 0.9);
-    for (let x = -20; x < 540; x += 20) {
-      mid.lineBetween(x, 32, x + 20, 18);
-      mid.lineBetween(x + 20, 32, x, 18);
+
+    // BAND 2: Schoolyard trees, SFA brick school building with arches, and Argentine flagpole
+    const mid = this.add.graphics().setDepth(2).setScrollFactor(0.5);
+    // Distant leafy trees behind patio wall
+    for (const tx of [36, 152, 286, 412]) {
+      mid.fillStyle(0x4d7c5f, 0.85).fillCircle(tx, 92, 20);
+      mid.fillStyle(0x5e9471, 0.85).fillCircle(tx + 12, 96, 16);
+      mid.fillStyle(0x6ea880, 0.85).fillCircle(tx - 10, 98, 14);
     }
-  }
 
-  private toggleCapsule(cap: ForceCapsule): void {
-    cap.attached = !cap.attached;
-    sfx.couple();
-    burstParticles(this, cap.sprite.x, cap.sprite.y, 0xf59e0b, 8, 14);
-  }
-
-  private getCoupledRightForceN(): number {
-    let sum = 0;
-    for (const c of this.capsules) {
-      if (c.attached) sum += c.forceN;
+    // Classic Rosario school brick facade with cream cornice & tall arched windows
+    mid.fillStyle(0xa96252, 0.92).fillRect(58, 76, 250, 74);
+    mid.fillStyle(0x945243, 0.92).fillRect(58, 76, 250, 6);
+    mid.fillStyle(0xe2e8f0, 0.95).fillRect(54, 72, 258, 5); // cream roof cornice
+    // Arched classroom windows
+    for (let wx = 74; wx <= 278; wx += 34) {
+      mid.fillStyle(0xf1f5f9, 0.95).fillRect(wx - 2, 90, 20, 28);
+      mid.fillStyle(0x93c5fd, 0.85).fillRect(wx, 92, 16, 24);
+      mid.fillStyle(0xe0f2fe, 0.85).fillRect(wx + 2, 94, 5, 10);
+      mid.fillStyle(0xf1f5f9, 0.95).fillRect(wx + 7, 92, 2, 24);
+      mid.fillStyle(0xf1f5f9, 0.95).fillRect(wx, 103, 16, 2);
     }
-    return sum;
+    // Lower courtyard perimeter wall extending to right
+    mid.fillStyle(0xcbd5e1, 0.92).fillRect(-20, 118, WORLD_WIDTH + 80, 32);
+    mid.fillStyle(0x94a3b8, 0.92).fillRect(-20, 118, WORLD_WIDTH + 80, 3);
+
+    // Schoolyard flagpole with Argentine flag!
+    const mastX = 342;
+    mid.fillStyle(0x64748b, 1).fillRect(mastX, 54, 2, 94);
+    mid.fillStyle(0xfef08a, 1).fillRect(mastX - 1, 52, 4, 3);
+    mid.fillStyle(0x38bdf8, 1).fillRect(mastX + 2, 56, 24, 4);
+    mid.fillStyle(0xffffff, 1).fillRect(mastX + 2, 60, 24, 4);
+    mid.fillStyle(0x38bdf8, 1).fillRect(mastX + 2, 64, 24, 4);
+    mid.fillStyle(0xfacc15, 1).fillRect(mastX + 12, 61, 4, 2); // Sol de Mayo
   }
 
-  private drawScaledArrow(
-    x0: number,
-    y0: number,
-    lengthSigned: number,
-    color: number,
-    thickness: number
-  ): void {
-    if (Math.abs(lengthSigned) < 4) return;
-    const dir = Math.sign(lengthSigned);
-    const x1 = x0 + lengthSigned;
-    this.vecGfx.lineStyle(thickness + 2, 0x0f172a, 0.85);
-    this.vecGfx.lineBetween(x0, y0, x1, y0);
-    this.vecGfx.lineStyle(thickness, color, 1);
-    this.vecGfx.lineBetween(x0, y0, x1, y0);
-    this.vecGfx.fillStyle(color, 1);
-    const head = thickness >= 3 ? 6 : 5;
-    this.vecGfx.fillTriangle(
-      x1,
-      y0,
-      x1 - dir * head,
-      y0 - head * 0.65,
-      x1 - dir * head,
-      y0 + head * 0.65
-    );
+  private getRightForceN(): number {
+    return this.allies.reduce((sum, a) => sum + (a.pulling ? a.forceN : 0), 0);
   }
 
-  private findFocusedCapsule(maxDist = 38): ForceCapsule | null {
-    let best: ForceCapsule | null = null;
-    let bestScore = Infinity;
-    for (const c of this.capsules) {
-      const dx = c.sprite.x - this.player.sprite.x;
-      const dy = c.sprite.y - this.player.centerY;
-      const d = Math.hypot(dx, dy);
-      if (d > maxDist) continue;
-      const inFront = dx * this.player.facing >= -4;
-      const score = d - (inFront ? 14 : 0);
-      if (score < bestScore) {
-        bestScore = score;
-        best = c;
+  private findFocusedAlly(maxDist = 42): TugAlly | null {
+    const px = this.player.sprite.x;
+    const py = this.player.sprite.y;
+    let best: TugAlly | null = null;
+    let bestD = maxDist;
+    for (const a of this.allies) {
+      const d = Phaser.Math.Distance.Between(px, py, a.sprite.x, a.sprite.y);
+      if (d < bestD) {
+        bestD = d;
+        best = a;
       }
     }
     return best;
   }
 
+  private toggleAlly(ally: TugAlly): void {
+    if (this.roomDone || this.winDone) return;
+    ally.pulling = !ally.pulling;
+    ally.sprite.setTexture(ally.pulling ? 'tug_ally_pull' : 'tug_ally_idle');
+    sfx.switchClick();
+    burstParticles(this, ally.sprite.x, ally.sprite.y - 2, ally.pulling ? 0x38bdf8 : 0x94a3b8, 8, 16);
+  }
+
   public update(time: number, delta: number): void {
     if (!this.handleCommonUpdate(time, delta)) return;
-    const dt = Math.min(delta, 50) / 1000;
+    const dt = Math.min(delta / 1000, 0.05);
+    this.focusGfx.clear();
+
+    if (this.overloadSfxCooldown > 0) this.overloadSfxCooldown -= dt;
+    if (this.overloadFlashTimer > 0) this.overloadFlashTimer -= dt;
+
+    const focusedAlly = this.roomDone || this.winDone ? null : this.findFocusedAlly(42);
+    if (this.player.input.consumeUsePressed() && focusedAlly) {
+      this.toggleAlly(focusedAlly);
+    }
+
+    const rightN = this.getRightForceN();
+    const netN = rightN - LEFT_TEAM_N;
+    const isOverload = netN > TARGET_NET_N;
+
+    // Target knot X along the patio court based on net force
+    let targetKnotX = CENTER_X;
+    if (this.winDone) {
+      targetKnotX = GOAL_X + 12;
+    } else if (netN === 0) {
+      targetKnotX = CENTER_X;
+    } else if (netN < 0) {
+      targetKnotX = Phaser.Math.Clamp(CENTER_X + netN * 0.27, LOSE_X, CENTER_X);
+    } else if (isOverload) {
+      // Straining wildly right before the goal line — rope shakes and warns!
+      targetKnotX = GOAL_X - 8;
+      this.overloadFlashTimer = 0.25;
+      if (this.overloadSfxCooldown <= 0) {
+        this.overloadSfxCooldown = 1.1;
+        sfx.overload();
+        this.shakeMicro(0.005, 110);
+        burstParticles(this, this.knotX, ROPE_Y, 0xef4444, 8, 16);
+      }
+    } else {
+      targetKnotX = Phaser.Math.Clamp(CENTER_X + (netN / TARGET_NET_N) * (GOAL_X - CENTER_X + 10), CENTER_X, GOAL_X + 10);
+    }
+
+    // Smooth damped tug physics for the rope knot
+    const springAcc = (targetKnotX - this.knotX) * 28 - this.knotVx * 8;
+    this.knotVx += springAcc * dt;
+    this.knotX = Phaser.Math.Clamp(this.knotX + this.knotVx * dt, LOSE_X - 4, GOAL_X + 14);
+
+    // Position left rivals gently shifting with the rope
+    const shift = (this.knotX - CENTER_X) * 0.16;
+    this.rivals[0].setPosition(82 + shift, FLOOR_Y - 12);
+    this.rivals[1].setPosition(104 + shift, FLOOR_Y - 12);
+
+    // Sync allies (either pulling on the right side of the rope or waiting along the patio)
     const cam = this.cameras.main;
-    this.overloadCooldown = Math.max(0, this.overloadCooldown - delta);
-    this.overloadFlashTimer = Math.max(0, this.overloadFlashTimer - delta);
-
-    const focusedCapsule = this.roomDone ? null : this.findFocusedCapsule(38);
-    if (!this.roomDone && this.player.input.consumeUsePressed() && focusedCapsule) {
-      this.toggleCapsule(focusedCapsule);
-    }
-
-    const rightForceN = this.getCoupledRightForceN();
-    const netN = rightForceN - MOTOR_FORCE_LEFT_N;
-
-    if (netN === 0) {
-      this.cartX = Phaser.Math.Linear(this.cartX, 270, Math.min(1, dt * 4.5));
-      this.cartVx = 0;
-    } else {
-      this.cartVx = Phaser.Math.Clamp(netN * 0.72, -135, 135);
-      this.cartX = Phaser.Math.Clamp(this.cartX + this.cartVx * dt, 122, 386);
-    }
-
-    const isOverload = netN > 100 && this.cartX >= 382;
-    if (isOverload && this.overloadCooldown <= 0) {
-      this.overloadCooldown = 900;
-      this.overloadFlashTimer = 650;
-      this.cartX -= 10;
-      sfx.overload();
-      this.shakeMicro(0.009, 140);
-      burstParticles(this, SENSOR_X - 6, RAIL_Y - 3, 0xef4444, 16, 22);
-    }
-
-    this.cartSprite.setPosition(this.cartX, RAIL_Y - 3);
-    this.cartTop.setPosition(this.cartX, CART_TOP_Y);
-    this.cartTopBody.updateFromGameObject();
-
-    // Luminous causal cables from Phase 1 switch & Phase 2 sensor to right exit gate
-    this.drawCausalCable(
-      [
-        [270, BALCONY_Y + 4],
-        [462, BALCONY_Y + 4],
-        [GATE_X, FLOOR_Y - 44]
-      ],
-      this.phase1Done
-    );
-    this.drawCausalCable(
-      [
-        [SENSOR_X + 7, RAIL_Y - 2],
-        [GATE_X - 4, RAIL_Y - 2],
-        [GATE_X - 4, FLOOR_Y - 44]
-      ],
-      this.phase2Done
-    );
-
-    // Sync capsules & single-target focus bracket
-    let slot = 0;
-    for (const c of this.capsules) {
-      if (c.attached) {
-        c.sprite.setPosition(this.cartX - 18 + slot * 18, RAIL_Y + 2);
-        c.shadow.setVisible(false);
-        // Option C: hide hanging labels under carriage so the student's head is 100% clear!
-        c.label.setVisible(false);
-        c.label.setFocused(false);
-        if (focusedCapsule === c) {
-          this.drawFocusBracket(c.sprite.x, c.sprite.y, 26, 16, 0xfbbf24);
+    let pullSlot = 0;
+    for (const a of this.allies) {
+      if (a.pulling) {
+        const ax = Math.min(344, this.knotX + 34 + pullSlot * 22);
+        a.sprite.setPosition(ax, FLOOR_Y - 12);
+        a.shadow.setPosition(ax, FLOOR_Y);
+        // Hide label while pulling so it never blocks the protagonist (shown in top Tech Board!)
+        a.label.setVisible(false);
+        a.label.setFocused(false);
+        if (focusedAlly === a) {
+          this.drawFocusBracket(ax, FLOOR_Y - 12, 20, 26, 0xfbbf24);
         }
-        slot++;
+        pullSlot++;
       } else {
-        c.sprite.setPosition(c.homeX, c.homeY);
-        c.shadow.setVisible(true);
-        c.shadow.setPosition(c.homeX, FLOOR_Y);
-        const isFocused = focusedCapsule === c;
+        a.sprite.setPosition(a.homeX, a.homeY);
+        a.shadow.setPosition(a.homeX, FLOOR_Y);
+        const isFocused = focusedAlly === a;
         if (isFocused) {
-          this.drawFocusBracket(c.homeX, c.homeY, 26, 16, 0x38bdf8);
+          this.drawFocusBracket(a.homeX, a.homeY, 20, 26, 0x38bdf8);
         }
-        c.label.setVisible(true);
-        c.label.setWorldPos(c.homeX, c.homeY - 19, cam);
-        c.label.setVariant(isFocused ? 'active' : 'crate');
-        c.label.setFocused(isFocused);
+        a.label.setVisible(true);
+        a.label.setWorldPos(a.homeX, a.homeY - 22, cam);
+        a.label.setVariant(isFocused ? 'active' : 'crate');
+        a.label.setFocused(isFocused);
       }
     }
 
-    // Scaled vector arrows (0.21 px/N)
-    const pxPerN = 0.21;
-    this.vecGfx.clear();
-    this.vecGfx.lineStyle(2, 0x334155, 0.85);
-    this.vecGfx.lineBetween(61, RAIL_Y - 2, this.cartX - 24, RAIL_Y - 2);
+    // Draw braided tug-of-war rope + center marker bandana (NO floating vector arrows!)
+    const ropeStartX = this.rivals[0].x - 6;
+    const ropeEndX = pullSlot > 0 ? Math.min(352, this.knotX + 34 + (pullSlot - 1) * 22 + 8) : this.knotX + 34;
+    const vibY = isOverload ? Math.sin(this.time.now * 0.08) * 2.2 : 0;
 
-    this.drawScaledArrow(this.cartX - 24, RAIL_Y - 8, -MOTOR_FORCE_LEFT_N * pxPerN, 0xef4444, 2);
+    this.ropeGfx.clear();
+    // Dark outline + warm hemp rope body (turns strained red on overload)
+    const ropeMain = isOverload ? 0xef4444 : this.winDone ? 0x34d399 : 0xd99b52;
+    const ropeHi = isOverload ? 0xfecaca : this.winDone ? 0xd1fae5 : 0xfde68a;
+    this.ropeGfx.lineStyle(5, 0x0f172a, 0.95);
+    this.ropeGfx.lineBetween(ropeStartX, ROPE_Y + vibY, ropeEndX, ROPE_Y - vibY);
+    this.ropeGfx.lineStyle(3, ropeMain, 1);
+    this.ropeGfx.lineBetween(ropeStartX, ROPE_Y + vibY, ropeEndX, ROPE_Y - vibY);
+    this.ropeGfx.lineStyle(1, ropeHi, 0.85);
+    this.ropeGfx.lineBetween(ropeStartX, ROPE_Y - 1 + vibY, ropeEndX, ROPE_Y - 1 - vibY);
 
-    if (rightForceN > 0) {
-      const maxRight = Math.max(12, WORLD_WIDTH - 12 - (this.cartX + 24));
-      this.drawScaledArrow(
-        this.cartX + 24,
-        RAIL_Y - 8,
-        Math.min(rightForceN * pxPerN, maxRight),
-        0x0284c7,
-        2
-      );
-    }
+    // Center marker bandana tied on the rope at knotX
+    const kx = Math.round(this.knotX);
+    const ky = Math.round(ROPE_Y);
+    const knotCol = this.winDone ? 0x10b981 : isOverload ? 0xef4444 : netN === 0 ? 0x38bdf8 : 0xf59e0b;
+    this.ropeGfx.fillStyle(0x0f172a, 1).fillRect(kx - 4, ky - 4, 8, 8);
+    this.ropeGfx.fillStyle(knotCol, 1).fillRect(kx - 3, ky - 3, 6, 6);
+    // Hanging bandana ribbon below knot
+    this.ropeGfx.fillStyle(0x0f172a, 1).fillTriangle(kx - 4, ky + 4, kx + 4, ky + 4, kx, ky + 13);
+    this.ropeGfx.fillStyle(knotCol, 1).fillTriangle(kx - 3, ky + 4, kx + 3, ky + 4, kx, ky + 11);
 
-    const resY = RAIL_Y - 22;
-    if (netN === 0) {
-      this.vecGfx.fillStyle(0x10b981, 1).fillCircle(this.cartX, resY, 4);
-      this.vecGfx.lineStyle(1.5, 0x0f172a, 0.9).strokeCircle(this.cartX, resY, 6);
-    } else {
-      const resColor =
-        isOverload || this.overloadFlashTimer > 0
-          ? 0xef4444
-          : this.phase1Done && netN === 100
-            ? 0x10b981
-            : 0xf59e0b;
-      const rawLen = netN * pxPerN;
-      const clampedLen =
-        rawLen > 0
-          ? Math.min(rawLen, WORLD_WIDTH - 14 - this.cartX)
-          : Math.max(rawLen, -(this.cartX - 14));
-      this.drawScaledArrow(this.cartX, resY, clampedLen, resColor, 3);
-    }
+    // Luminous causal cable from green victory line -> right exit gate
+    this.drawCausalCable(
+      [
+        [GOAL_X, FLOOR_Y + 6],
+        [GATE_X, FLOOR_Y + 6],
+        [GATE_X, FLOOR_Y - 2]
+      ],
+      this.winDone
+    );
 
-    const onUpperSwitch =
-      Math.abs(this.player.sprite.x - this.upperSwitch.x) < 22 &&
-      Math.abs(this.player.sprite.y - BALCONY_Y) < 16;
-    if (!this.phase1Done && netN === 0 && onUpperSwitch) {
-      this.phase1Done = true;
-      this.upperSwitch.setTexture('switch_on');
-      this.phase1Light.setColor(0x10b981);
-      sfx.switchClick();
-      this.shakeMicro(0.004, 90);
-      burstParticles(this, 270, BALCONY_Y - 6, 0x10b981, 16, 22);
-    }
-
-    if (!this.phase2Done) {
-      if (this.overloadFlashTimer > 0) {
-        this.sensorSprite.setTexture('sensor_warn');
-        this.phase2Light.setColor(0xef4444);
-      } else {
-        this.sensorSprite.setTexture('sensor_idle');
-        this.phase2Light.setColor(0xef4444);
-      }
-    }
-
-    if (this.phase1Done && !this.phase2Done && netN === 100 && this.cartX >= 376) {
-      this.phase2Done = true;
-      this.sensorSprite.setTexture('sensor_ok');
-      this.phase2Light.setColor(0x10b981);
+    // Win check: exact 100 N → crosses the green victory line without breaking the rope!
+    if (!this.winDone && netN === TARGET_NET_N && this.knotX >= GOAL_X + 2) {
+      this.winDone = true;
       sfx.switchClick();
       this.shakeMicro(0.006, 120);
-      burstParticles(this, SENSOR_X, RAIL_Y - 3, 0x10b981, 18, 24);
-      this.panCameraBriefly(GATE_X, 850);
+      burstParticles(this, GOAL_X, ROPE_Y, 0x10b981, 22, 26);
+      this.panCameraBriefly(GATE_X, 900);
 
       if (!this.gateOpen) {
         this.gateOpen = true;
@@ -422,7 +361,7 @@ export class Room12VectorsScene extends BaseRoomScene {
           targets: this.gateDoor,
           scaleY: 0.12,
           y: FLOOR_Y - 40,
-          duration: 400,
+          duration: 420,
           ease: 'Quad.easeOut'
         });
         this.gateBody.enable = false;
@@ -430,44 +369,43 @@ export class Room12VectorsScene extends BaseRoomScene {
       }
     }
 
-    // Unified Technical Instrument Board (Option C) — vector sum readout without ambiguous "FR" acronym
-    const attachedList = this.capsules.filter((c) => c.attached).map((c) => `${c.forceN} N`);
+    // Unified Technical Instrument Board: Equipo Izq + Tu Equipo = Resultado | Meta
+    const pullingList = this.allies.filter((a) => a.pulling).map((a) => `${a.forceN} N`);
     const resultText =
       netN === 0
-        ? '0 N (equilibrio) ✓'
+        ? '0 N (empate)'
         : netN > 0
-          ? `${netN} N →${this.phase1Done && netN === 100 ? ' ✓' : ''}`
+          ? `${netN} N →${this.winDone ? ' ✓' : ''}`
           : `${Math.abs(netN)} N ←`;
     const resultTone =
       isOverload || this.overloadFlashTimer > 0
         ? 'warn'
-        : netN === 0 || (this.phase1Done && netN === 100)
+        : this.winDone || netN === TARGET_NET_N
           ? 'ok'
-          : 'vector';
+          : netN === 0
+            ? 'accent'
+            : 'vector';
+
     this.hud.setTechBoard([
-      { text: 'Motor: ← 200 N', tone: 'warn' },
+      { text: 'Equipo Izq: ← 200 N', tone: 'warn' },
       { text: '+', tone: 'op' },
       {
-        text: attachedList.length > 0 ? `Carro: ${attachedList.join(' + ')} →` : 'Carro: 0 N',
-        tone: attachedList.length > 0 ? 'accent' : 'dim'
+        text: pullingList.length > 0 ? `Tu Equipo: ${pullingList.join(' + ')} →` : 'Tu Equipo: 0 N',
+        tone: pullingList.length > 0 ? 'accent' : 'dim'
       },
       { text: '=', tone: 'op' },
       { text: resultText, tone: resultTone },
       {
-        text: this.phase1Done ? 'Fase 1: 0 N ✓' : '○ Fase 1: 0 N',
-        tone: this.phase1Done ? 'ok' : 'accent'
-      },
-      {
-        text: this.phase2Done
-          ? 'Fase 2: 100 N → ✓'
-          : this.overloadFlashTimer > 0
-            ? `¡Sobrecarga! ${netN} N > 100 N`
-            : '○ Fase 2: 100 N →',
-        tone: this.phase2Done ? 'ok' : this.overloadFlashTimer > 0 ? 'warn' : 'accent'
+        text: this.winDone
+          ? 'Meta: 100 N → ✓'
+          : isOverload
+            ? `¡Rompe la soga! (${netN} N > 100 N)`
+            : 'Meta: 100 N →',
+        tone: this.winDone ? 'ok' : isOverload ? 'warn' : 'accent'
       }
     ]);
 
-    if (!this.roomDone && this.gateOpen && this.player.sprite.x >= 476) {
+    if (!this.roomDone && this.gateOpen && this.player.sprite.x >= 478) {
       this.finishRoom();
     }
   }

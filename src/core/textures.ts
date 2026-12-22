@@ -598,6 +598,94 @@ export function generateProceduralTextures(scene: Phaser.Scene): void {
     ctx.restore();
   });
 
+  // Tug-of-war classmate sprites (18x24) — strictly neutral identical build/height for Golden Rule!
+  const drawTugStudent = (
+    ctx: CanvasRenderingContext2D,
+    shirtMain: string,
+    shirtShade: string,
+    pose: 'idle' | 'pull_right' | 'pull_left'
+  ) => {
+    const lean = pose === 'pull_right' ? 2 : pose === 'pull_left' ? -2 : 0;
+    // Head & neutral dark cap/hair
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(5 + lean, 1, 8, 8);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(6 + lean, 2, 6, 3);
+    ctx.fillStyle = '#f3c6a5';
+    ctx.fillRect(6 + lean, 5, 6, 3);
+    // Eyes
+    ctx.fillStyle = '#0f172a';
+    if (pose === 'pull_left') {
+      ctx.fillRect(7 + lean, 6, 1, 1);
+    } else if (pose === 'pull_right') {
+      ctx.fillRect(10 + lean, 6, 1, 1);
+    } else {
+      ctx.fillRect(7, 6, 1, 1);
+      ctx.fillRect(10, 6, 1, 1);
+    }
+    // Neutral PE jersey torso
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(4 + lean, 9, 10, 8);
+    ctx.fillStyle = shirtMain;
+    ctx.fillRect(5 + lean, 10, 8, 6);
+    ctx.fillStyle = shirtShade;
+    ctx.fillRect(5 + lean, 14, 8, 2);
+    // Arms gripping rope when pulling, or relaxed at sides when waiting
+    ctx.fillStyle = '#0f172a';
+    if (pose === 'pull_right') {
+      ctx.fillRect(1, 11, 6, 3);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(2, 12, 4, 1);
+    } else if (pose === 'pull_left') {
+      ctx.fillRect(11, 11, 6, 3);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(12, 12, 4, 1);
+    } else {
+      ctx.fillRect(3, 10, 2, 6);
+      ctx.fillRect(13, 10, 2, 6);
+    }
+    // Shorts / pants & braced sneakers
+    ctx.fillStyle = '#0f172a';
+    if (pose === 'pull_right') {
+      ctx.fillRect(3, 17, 4, 6);
+      ctx.fillRect(10, 17, 4, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(4, 17, 2, 4);
+      ctx.fillRect(11, 17, 2, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(3, 21, 4, 2);
+      ctx.fillRect(10, 21, 4, 2);
+    } else if (pose === 'pull_left') {
+      ctx.fillRect(4, 17, 4, 6);
+      ctx.fillRect(11, 17, 4, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(5, 17, 2, 4);
+      ctx.fillRect(12, 17, 2, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(4, 21, 4, 2);
+      ctx.fillRect(11, 21, 4, 2);
+    } else {
+      ctx.fillRect(5, 17, 3, 6);
+      ctx.fillRect(10, 17, 3, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(6, 17, 2, 4);
+      ctx.fillRect(10, 17, 2, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(5, 21, 3, 2);
+      ctx.fillRect(10, 21, 3, 2);
+    }
+  };
+
+  createPixelCanvas(scene, 'tug_rival', 18, 24, (ctx) => {
+    drawTugStudent(ctx, '#e11d48', '#9f1239', 'pull_left');
+  });
+  createPixelCanvas(scene, 'tug_ally_idle', 18, 24, (ctx) => {
+    drawTugStudent(ctx, '#64748b', '#475569', 'idle');
+  });
+  createPixelCanvas(scene, 'tug_ally_pull', 18, 24, (ctx) => {
+    drawTugStudent(ctx, '#0284c7', '#0369a1', 'pull_right');
+  });
+
   createPixelCanvas(scene, 'px_1', 1, 1, (ctx) => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 1, 1);
