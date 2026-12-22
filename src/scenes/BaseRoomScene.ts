@@ -60,6 +60,10 @@ export abstract class BaseRoomScene extends Phaser.Scene {
   private introEndX = 0;
   private anchoredLabels: AnchoredLabel[] = [];
 
+  private stageEl: HTMLElement | null = null;
+  private stageFrameEl: HTMLElement | null = null;
+  private portraitPanX = 0;
+
   protected initRoomBase(cfg: RoomInitConfig): void {
     this.roomDone = false;
     this.worldWidth = cfg.worldWidth;
@@ -67,6 +71,9 @@ export abstract class BaseRoomScene extends Phaser.Scene {
     this.panTimerMs = 0;
     this.anchoredLabels = [];
     this.roomMeta = getRoomMeta(cfg.roomId);
+    this.stageEl = document.getElementById('stage');
+    this.stageFrameEl = document.getElementById('stage-frame');
+    this.portraitPanX = 0;
 
     // Keep browser URL in sync with active room so page refresh stays on current room
     try {
@@ -117,6 +124,7 @@ export abstract class BaseRoomScene extends Phaser.Scene {
       this.lighting.destroy();
       overlay.clearAll();
       this.anchoredLabels = [];
+      if (this.stageEl) this.stageEl.style.transform = '';
     });
   }
 
@@ -252,6 +260,37 @@ export abstract class BaseRoomScene extends Phaser.Scene {
       }
     }
     this.cameras.main.scrollX = Math.round(this.camFloatX);
+
+    // Portrait mobile zoom-pan: when #stage is wider than #stage-frame (50dvh zoomed 16:9),
+    // smoothly translate #stage horizontally to keep player or intro pan cleanly centered!
+    if (this.stageEl && this.stageFrameEl) {
+      const frameW = this.stageFrameEl.clientWidth;
+      const stageW = this.stageEl.clientWidth;
+      if (stageW > frameW + 2) {
+        const minPan = frameW - stageW;
+        let targetPan: number;
+        if (this.introPanActive && this.introEndX > this.introStartX) {
+          const prog = Phaser.Math.Clamp(
+            (this.camFloatX - this.introStartX) / (this.introEndX - this.introStartX),
+            0,
+            1
+          );
+          targetPan = minPan * prog;
+          this.portraitPanX = targetPan;
+        } else {
+          const focusWorldX =
+            this.panTimerMs > 0 && this.panOverrideX !== null
+              ? this.panOverrideX + VIRTUAL_WIDTH / 2
+              : this.player.sprite.x + this.player.facing * 20;
+          const focusScreenPx = ((focusWorldX - this.cameras.main.scrollX) / VIRTUAL_WIDTH) * stageW;
+          targetPan = Phaser.Math.Clamp(frameW / 2 - focusScreenPx, minPan, 0);
+          this.portraitPanX = Phaser.Math.Linear(this.portraitPanX, targetPan, Math.min(1, dt * 6));
+        }
+        this.stageEl.style.transform = `translate3d(${Math.round(this.portraitPanX)}px, 0, 0)`;
+      } else if (this.stageEl.style.transform) {
+        this.stageEl.style.transform = '';
+      }
+    }
 
     // Keep all static world labels projected cleanly through the scrolling camera
     for (const item of this.anchoredLabels) {

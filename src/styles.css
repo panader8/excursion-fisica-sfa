@@ -1426,6 +1426,23 @@ body {
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
   }
 
+  /* Inside rooms in portrait, zoom stage to fill the FULL 50dvh height with zero distortion!
+     BaseRoomScene pans #stage horizontally to follow the player + intro pan. */
+  #app[data-mode='room'] #stage-frame {
+    justify-content: flex-start;
+  }
+
+  #app[data-mode='room'] #stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 50dvh;
+    width: calc(50dvh * 16 / 9);
+    max-width: none;
+    max-height: none;
+    will-change: transform;
+  }
+
   #deck-slot {
     position: relative;
     left: auto;
