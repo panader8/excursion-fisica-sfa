@@ -5,48 +5,56 @@ import { burstParticles, type DynamicLightHandle } from '../core/lighting';
 import { overlay, type WorldLabelHandle } from '../ui/overlay';
 import { BaseRoomScene } from './BaseRoomScene';
 
-interface LengthOption {
+interface ChainOption {
   label: string;
   lengthM: number;
   periodS: number;
   visualPx: number;
+  arcRad: number;
 }
 
-const WORLD_WIDTH = 520;
-const FLOOR_Y = 148;
-const PIVOT_X = 248;
-const PIVOT_Y = 38;
-const MASS_CONSOLE_X = 118;
-const LEN_CONSOLE_X = 356;
-const GATE_X = 468;
+const WORLD_WIDTH = 540;
+const LEFT_FLOOR_Y = 144;
+const RIGHT_FLOOR_Y = 128;
+const POND_LEFT = 178;
+const POND_RIGHT = 362;
+const PIVOT_X = 270;
+const PIVOT_Y = 42;
+const MASS_POST_X = 72;
+const CHAIN_POST_X = 136;
+const GATE_X = 482;
 
-// Exact pendulum period scaling: T = 2 * sqrt(L) (for g ≈ pi^2 ≈ 9.87 m/s²)
-const LENGTH_OPTIONS: LengthOption[] = [
-  { label: '0,25 m', lengthM: 0.25, periodS: 1.0, visualPx: 36 },
-  { label: '1,00 m', lengthM: 1.0, periodS: 2.0, visualPx: 58 },
-  { label: '2,25 m', lengthM: 2.25, periodS: 3.0, visualPx: 78 },
-  { label: '4,00 m', lengthM: 4.0, periodS: 4.0, visualPx: 94 }
+// Exact pendulum period scaling: T = 2 * sqrt(L)
+// Visual length tuned so L = 1,00 m (T = 2,0 s, f = 0,50 Hz) swings right between left dock & right platform!
+const CHAIN_OPTIONS: ChainOption[] = [
+  { label: '0,25 m', lengthM: 0.25, periodS: 1.0, visualPx: 42, arcRad: 0.34 },
+  { label: '1,00 m', lengthM: 1.0, periodS: 2.0, visualPx: 82, arcRad: 0.56 },
+  { label: '2,25 m', lengthM: 2.25, periodS: 3.0, visualPx: 92, arcRad: 0.50 },
+  { label: '4,00 m', lengthM: 4.0, periodS: 4.0, visualPx: 98, arcRad: 0.44 }
 ];
 
-const MASS_OPTIONS_G = [50, 500];
+const MASS_OPTIONS_KG = [35, 70]; // Direct nod to Booklet Desafío 1 (35 kg vs 70 kg on swings!)
 
 export class Room21PendulumScene extends BaseRoomScene {
   private massIdx = 0;
-  private lengthIdx = 2; // Starts slow at L = 2,25 m (T = 3 s, f = 0,33 Hz)
+  private chainIdx = 2; // Starts slow at L = 2,25 m (T = 3,0 s)
   private phaseRad = 0;
-  private syncTimer = 0;
-  private unlocked = false;
-  private gateOpen = false;
+  private gateCycleTimer = 0;
   private massHintFlash = 0;
+  private prevSeatX = PIVOT_X;
+  private prevSeatY = PIVOT_Y + 82;
 
-  private pendulumGfx!: Phaser.GameObjects.Graphics;
-  private gearGfx!: Phaser.GameObjects.Graphics;
+  private swingGfx!: Phaser.GameObjects.Graphics;
+  private seatCollider!: Phaser.GameObjects.Rectangle;
+  private seatBody!: Phaser.Physics.Arcade.StaticBody;
   private massLabel!: WorldLabelHandle;
-  private lenLabel!: WorldLabelHandle;
+  private chainLabel!: WorldLabelHandle;
 
   private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
   private gateLight!: DynamicLightHandle;
+  private gateIsOpenNow = false;
+  private syncedForever = false;
 
   constructor() {
     super(SCENE_KEYS.ROOM_2_1);
@@ -54,125 +62,166 @@ export class Room21PendulumScene extends BaseRoomScene {
 
   public create(): void {
     this.massIdx = 0;
-    this.lengthIdx = 2;
+    this.chainIdx = 2;
     this.phaseRad = 0;
-    this.syncTimer = 0;
-    this.unlocked = false;
-    this.gateOpen = false;
+    this.gateCycleTimer = 0;
     this.massHintFlash = 0;
+    this.gateIsOpenNow = false;
+    this.syncedForever = false;
 
     this.initRoomBase({
       roomId: '2.1',
       worldWidth: WORLD_WIDTH,
       gravityY: PHYSICS.EARTH_GRAVITY,
-      bgColor: '#261f33',
-      player: { x: 32, y: FLOOR_Y - 12 }
+      bgColor: '#7ec4ea',
+      player: { x: 26, y: LEFT_FLOOR_Y - 12 }
     });
 
-    this.drawWorkshopBackground();
+    this.drawParqueIndependenciaBackground();
 
-    // BAND 3: Warm wooden clockmaker workshop floor
-    this.addSolidPlatform(0, FLOOR_Y, WORLD_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y, 0x5c3d2e, 0x9c6b4e, 0xd4a373, false);
+    // BAND 3: Left park path & slightly elevated right park terrace over the pond
+    this.addSolidPlatform(0, LEFT_FLOOR_Y, POND_LEFT, VIRTUAL_HEIGHT - LEFT_FLOOR_Y, 0x5d7a52, 0x86b06b, 0xc7e5a8, false);
+    this.addSolidPlatform(POND_RIGHT, RIGHT_FLOOR_Y, WORLD_WIDTH - POND_RIGHT, VIRTUAL_HEIGHT - RIGHT_FLOOR_Y, 0x5d7a52, 0x86b06b, 0xc7e5a8, false);
 
-    // Subtle floor planks
-    const planks = this.add.graphics().setDepth(10);
-    planks.fillStyle(0x3f281d, 0.65);
-    for (let px = 28; px < WORLD_WIDTH; px += 34) {
-      planks.fillRect(px, FLOOR_Y + 5, 1, VIRTUAL_HEIGHT - FLOOR_Y - 5);
-    }
+    // Park pond water between left & right paths
+    const pond = this.add.graphics().setDepth(9);
+    pond.fillStyle(0x0e7490, 0.85).fillRect(POND_LEFT, 152, POND_RIGHT - POND_LEFT, VIRTUAL_HEIGHT - 152);
+    pond.fillStyle(0x7dd3fc, 0.7).fillRect(POND_LEFT, 152, POND_RIGHT - POND_LEFT, 2);
 
-    // Animated background clock gears & live pendulum graphics
-    this.gearGfx = this.add.graphics().setDepth(5);
-    this.pendulumGfx = this.add.graphics().setDepth(16);
+    // Park Swing A-Frame metal gantry spanning over the pond
+    const frame = this.add.graphics().setDepth(11);
+    frame.lineStyle(4, 0x0f172a, 1);
+    frame.lineBetween(POND_LEFT - 8, LEFT_FLOOR_Y, PIVOT_X - 42, PIVOT_Y);
+    frame.lineBetween(POND_RIGHT + 8, RIGHT_FLOOR_Y, PIVOT_X + 42, PIVOT_Y);
+    frame.lineBetween(PIVOT_X - 44, PIVOT_Y, PIVOT_X + 44, PIVOT_Y);
+    frame.lineStyle(2, 0x94a3b8, 1);
+    frame.lineBetween(POND_LEFT - 8, LEFT_FLOOR_Y, PIVOT_X - 42, PIVOT_Y);
+    frame.lineBetween(POND_RIGHT + 8, RIGHT_FLOOR_Y, PIVOT_X + 42, PIVOT_Y);
+    frame.lineBetween(PIVOT_X - 44, PIVOT_Y, PIVOT_X + 44, PIVOT_Y);
+    frame.fillStyle(0xfacc15, 1).fillCircle(PIVOT_X, PIVOT_Y, 4);
 
-    // Console 1: Mass selector (50 g vs 500 g — Golden Rule decoy: visually identical bob, T never changes!)
-    this.drawConsoleSprite(MASS_CONSOLE_X, FLOOR_Y, 0xf59e0b);
-    this.massLabel = overlay.createWorldLabel('Cambiar pesa: 50 g', MASS_CONSOLE_X, FLOOR_Y - 34, 'crate');
+    // Rideable swing seat platform (generous 44x8 one-way platform so platforming feels super friendly!)
+    this.prevSeatX = PIVOT_X;
+    this.prevSeatY = PIVOT_Y + CHAIN_OPTIONS[this.chainIdx].visualPx;
+    this.seatCollider = this.add.rectangle(this.prevSeatX, this.prevSeatY, 44, 8, 0x000000, 0).setDepth(14);
+    this.physics.add.existing(this.seatCollider, true);
+    this.seatBody = this.seatCollider.body as Phaser.Physics.Arcade.StaticBody;
+    this.seatBody.checkCollision.down = false;
+    this.seatBody.checkCollision.left = false;
+    this.seatBody.checkCollision.right = false;
+    this.seatBody.checkCollision.up = true;
+    this.physics.add.collider(this.player.sprite, this.seatCollider);
+
+    this.swingGfx = this.add.graphics().setDepth(16);
+
+    // Interactive Park Post 1: Decoy Mass/Backpack selector (35 kg vs 70 kg — Desafío 1!)
+    this.drawParkPost(MASS_POST_X, LEFT_FLOOR_Y, 0xf59e0b);
+    this.massLabel = overlay.createWorldLabel('Peso: 35 kg', MASS_POST_X, LEFT_FLOOR_Y - 34, 'crate');
     this.massLabel.setOnClick(() => this.cycleMass());
-    const massZone = this.add
-      .rectangle(MASS_CONSOLE_X, FLOOR_Y - 16, 46, 36, 0x000000, 0)
+    this.add
+      .rectangle(MASS_POST_X, LEFT_FLOOR_Y - 14, 42, 34, 0x000000, 0)
       .setDepth(28)
-      .setInteractive({ useHandCursor: true });
-    massZone.on('pointerdown', () => this.cycleMass());
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.cycleMass());
 
-    // Console 2: String length pulley regulator (L = 0,25 m .. 4,00 m)
-    this.drawConsoleSprite(LEN_CONSOLE_X, FLOOR_Y, 0x38bdf8);
-    this.lenLabel = overlay.createWorldLabel('Largo hilo: 2,25 m', LEN_CONSOLE_X, FLOOR_Y - 34, 'crate');
-    this.lenLabel.setOnClick(() => this.cycleLength());
-    const lenZone = this.add
-      .rectangle(LEN_CONSOLE_X, FLOOR_Y - 16, 46, 36, 0x000000, 0)
+    // Interactive Park Post 2: Swing Chain Length selector (L = 0,25 m .. 4,00 m)
+    this.drawParkPost(CHAIN_POST_X, LEFT_FLOOR_Y, 0x38bdf8);
+    this.chainLabel = overlay.createWorldLabel('Cadena: 2,25 m', CHAIN_POST_X, LEFT_FLOOR_Y - 50, 'crate');
+    this.chainLabel.setOnClick(() => this.cycleChain());
+    this.add
+      .rectangle(CHAIN_POST_X, LEFT_FLOOR_Y - 14, 42, 34, 0x000000, 0)
       .setDepth(28)
-      .setInteractive({ useHandCursor: true });
-    lenZone.on('pointerdown', () => this.cycleLength());
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.cycleChain());
 
-    // Framed Exit Gate on right
-    this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
-    this.gateDoor = this.add.image(GATE_X, FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
+    // Rhythmic Exit Gate on right park terrace (pulses open every 2,0 s = 0,5 Hz; stays open once you reach terrace in sync!)
+    this.add.image(GATE_X, RIGHT_FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
+    this.gateDoor = this.add.image(GATE_X, RIGHT_FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
     this.physics.add.existing(this.gateDoor, true);
     this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
     this.physics.add.collider(this.player.sprite, this.gateDoor);
     this.gateLight = this.lighting.addLight({
       x: GATE_X,
-      y: FLOOR_Y - 49,
+      y: RIGHT_FLOOR_Y - 49,
       color: 0xef4444,
       radius: 26,
       alpha: 0.34
     });
-    this.addAnchoredLabel('SALIDA', 498, FLOOR_Y - 24, 'dim');
+    this.addAnchoredLabel('SALIDA', 512, RIGHT_FLOOR_Y - 24, 'dim');
 
     this.input.keyboard?.on('keydown-R', () => this.scene.restart());
   }
 
-  private drawWorkshopBackground(): void {
-    const bg = this.add.graphics().setDepth(0).setScrollFactor(0.25);
-    bg.fillStyle(0x231b30, 1).fillRect(-40, 0, WORLD_WIDTH + 120, VIRTUAL_HEIGHT);
-    bg.fillStyle(0x2f2440, 1).fillRect(-40, 20, WORLD_WIDTH + 120, 128);
-    // Tall arched clockmaker windows letting in soft twilight blue light
-    for (const wx of [62, 180, 316, 434]) {
-      bg.fillStyle(0x161122, 1).fillRect(wx - 2, 26, 36, 76);
-      bg.fillStyle(0x3b4d78, 0.75).fillRect(wx, 28, 32, 72);
-      bg.fillStyle(0x6482b8, 0.35).fillRect(wx + 4, 32, 10, 64);
-      bg.fillStyle(0x161122, 1).fillRect(wx + 15, 28, 2, 72);
-      bg.fillStyle(0x161122, 1).fillRect(wx, 62, 32, 2);
+  private drawParqueIndependenciaBackground(): void {
+    // BAND 1: Bright Rosario morning sky + sun + fluffy clouds
+    const sky = this.add.graphics().setDepth(0).setScrollFactor(0.15);
+    const bands = [0x5099cf, 0x69aedc, 0x86c3e9, 0xa8d6f3, 0xcbe8fa];
+    bands.forEach((c, i) => sky.fillStyle(c, 1).fillRect(-40, i * 24, WORLD_WIDTH + 120, 26));
+    sky.fillStyle(0xfef08a, 0.35).fillCircle(360, 28, 20);
+    sky.fillStyle(0xfef9c3, 1).fillCircle(360, 28, 11);
+    sky.fillStyle(0xffffff, 0.86);
+    for (const [cx, cy, cw] of [
+      [44, 26, 36],
+      [176, 18, 42],
+      [290, 32, 30],
+      [420, 22, 38]
+    ]) {
+      sky.fillRect(cx, cy, cw, 6);
+      sky.fillRect(cx + 6, cy - 4, cw - 12, 5);
     }
 
-    // Grandfather clock wooden tower housing behind the pendulum
-    const clock = this.add.graphics().setDepth(4);
-    clock.fillStyle(0x0f172a, 1).fillRect(PIVOT_X - 42, 14, 84, FLOOR_Y - 14);
-    clock.fillStyle(0x4a2f22, 1).fillRect(PIVOT_X - 40, 16, 80, FLOOR_Y - 16);
-    clock.fillStyle(0x2a1b14, 1).fillRect(PIVOT_X - 32, 36, 64, FLOOR_Y - 40);
-    // Clock dial bezel at top
-    clock.fillStyle(0xd97706, 1).fillCircle(PIVOT_X, 26, 14);
-    clock.fillStyle(0xfef3c7, 1).fillCircle(PIVOT_X, 26, 11);
-    clock.fillStyle(0x0f172a, 1).fillRect(PIVOT_X - 1, 18, 2, 9);
-    clock.fillStyle(0x0f172a, 1).fillRect(PIVOT_X, 25, 6, 2);
-    // Pivot brass bracket
-    clock.fillStyle(0xfbbf24, 1).fillRect(PIVOT_X - 8, PIVOT_Y - 3, 16, 5);
+    // BAND 2: El Rosedal del Parque Independencia (white pergola arches + pink/magenta rose bushes + lush trees!)
+    const park = this.add.graphics().setDepth(2).setScrollFactor(0.45);
+    // Lush park trees behind El Rosedal
+    for (const tx of [36, 108, 198, 284, 372, 456]) {
+      park.fillStyle(0x3f734e, 0.88).fillCircle(tx, 96, 22);
+      park.fillStyle(0x528f61, 0.88).fillCircle(tx + 12, 102, 17);
+      park.fillStyle(0x66a874, 0.88).fillCircle(tx - 10, 104, 15);
+    }
+
+    // Iconic white pergola of El Rosedal
+    const pergX = 112;
+    const pergW = 196;
+    park.fillStyle(0xf8fafc, 0.94).fillRect(pergX, 86, pergW, 5); // top beam
+    park.fillStyle(0xe2e8f0, 0.94).fillRect(pergX + 4, 91, pergW - 8, 3);
+    for (let px = pergX + 10; px < pergX + pergW; px += 28) {
+      park.fillStyle(0xf1f5f9, 0.95).fillRect(px, 91, 5, 42);
+      park.fillStyle(0xcbd5e1, 0.9).fillRect(px + 3, 91, 2, 42);
+    }
+    // Climbing rose bushes in magenta, pink & white along El Rosedal!
+    park.fillStyle(0x2f6b41, 0.95).fillRect(pergX - 8, 120, pergW + 16, 16);
+    for (let rx = pergX; rx < pergX + pergW; rx += 12) {
+      park.fillStyle(0xf43f5e, 1).fillRect(rx, 122 + (rx % 5), 3, 3);
+      park.fillStyle(0xfb7185, 1).fillRect(rx + 5, 125 - (rx % 4), 3, 3);
+      park.fillStyle(0xfef08a, 1).fillRect(rx + 2, 129, 2, 2);
+    }
+    // Rose fountain / statue silhouette in center of Rosedal
+    park.fillStyle(0xe2e8f0, 0.92).fillRect(356, 114, 34, 18);
+    park.fillStyle(0x7dd3fc, 0.85).fillRect(360, 112, 26, 4);
+    park.fillStyle(0xf8fafc, 0.95).fillRect(370, 98, 6, 16);
   }
 
-  private drawConsoleSprite(x: number, floorY: number, accentColor: number): void {
+  private drawParkPost(x: number, floorY: number, accent: number): void {
     const g = this.add.graphics().setDepth(12);
-    g.fillStyle(0x0f172a, 1).fillRect(x - 14, floorY - 22, 28, 22);
-    g.fillStyle(0x334155, 1).fillRect(x - 12, floorY - 20, 24, 18);
-    g.fillStyle(0x64748b, 1).fillRect(x - 11, floorY - 19, 22, 3);
-    g.fillStyle(accentColor, 1).fillRect(x - 8, floorY - 13, 16, 6);
-    g.fillStyle(0xffffff, 0.7).fillRect(x - 7, floorY - 12, 6, 2);
+    g.fillStyle(0x0f172a, 1).fillRect(x - 13, floorY - 22, 26, 22);
+    g.fillStyle(0x334155, 1).fillRect(x - 11, floorY - 20, 22, 18);
+    g.fillStyle(accent, 1).fillRect(x - 8, floorY - 14, 16, 7);
+    g.fillStyle(0xffffff, 0.8).fillRect(x - 6, floorY - 12, 5, 2);
   }
 
   private cycleMass(): void {
-    if (this.roomDone || this.unlocked) return;
-    this.massIdx = (this.massIdx + 1) % MASS_OPTIONS_G.length;
+    if (this.roomDone) return;
+    this.massIdx = (this.massIdx + 1) % MASS_OPTIONS_KG.length;
     this.massHintFlash = 2.6;
     sfx.switchClick();
-    burstParticles(this, MASS_CONSOLE_X, FLOOR_Y - 14, 0xfbbf24, 8, 16);
+    burstParticles(this, MASS_POST_X, LEFT_FLOOR_Y - 14, 0xfbbf24, 8, 16);
   }
 
-  private cycleLength(): void {
-    if (this.roomDone || this.unlocked) return;
-    this.lengthIdx = (this.lengthIdx + 1) % LENGTH_OPTIONS.length;
-    this.syncTimer = 0;
+  private cycleChain(): void {
+    if (this.roomDone) return;
+    this.chainIdx = (this.chainIdx + 1) % CHAIN_OPTIONS.length;
     sfx.switchClick();
-    burstParticles(this, LEN_CONSOLE_X, FLOOR_Y - 14, 0x38bdf8, 8, 16);
+    burstParticles(this, CHAIN_POST_X, LEFT_FLOOR_Y - 14, 0x38bdf8, 8, 16);
   }
 
   public update(time: number, delta: number): void {
@@ -183,118 +232,130 @@ export class Room21PendulumScene extends BaseRoomScene {
     if (this.massHintFlash > 0) this.massHintFlash -= dt;
 
     const px = this.player.sprite.x;
-    const nearMass = !this.unlocked && Math.abs(px - MASS_CONSOLE_X) < 30;
-    const nearLen = !this.unlocked && !nearMass && Math.abs(px - LEN_CONSOLE_X) < 30;
+    const py = this.player.sprite.y;
+    const nearMass = Math.abs(px - MASS_POST_X) < 28 && Math.abs(py - LEFT_FLOOR_Y) < 28;
+    const nearChain = !nearMass && Math.abs(px - CHAIN_POST_X) < 28 && Math.abs(py - LEFT_FLOOR_Y) < 28;
 
     if (this.player.input.consumeUsePressed()) {
       if (nearMass) this.cycleMass();
-      else if (nearLen) this.cycleLength();
+      else if (nearChain) this.cycleChain();
     }
 
-    const opt = LENGTH_OPTIONS[this.lengthIdx];
-    const massG = MASS_OPTIONS_G[this.massIdx];
+    // Friendly instant pond rescue if player misses jump
+    if (this.player.sprite.y > VIRTUAL_HEIGHT - 8) {
+      sfx.splash();
+      this.player.sprite.setPosition(34, LEFT_FLOOR_Y - 14);
+      (this.player.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    }
+
+    const opt = CHAIN_OPTIONS[this.chainIdx];
+    const massKg = MASS_OPTIONS_KG[this.massIdx];
     const freqHz = 1 / opt.periodS;
     const isTarget = Math.abs(freqHz - 0.5) < 0.01;
 
-    // Advance true harmonic oscillation angle based ONLY on period T (mass has ZERO effect!)
+    // Harmonic swing motion (depends ONLY on chain length L -> period T, NEVER on mass!)
     const omega = (Math.PI * 2) / opt.periodS;
     this.phaseRad += omega * dt;
-    const maxAngle = 0.42;
-    const theta = Math.sin(this.phaseRad) * maxAngle;
+    const theta = Math.sin(this.phaseRad) * opt.arcRad;
 
-    const bobX = PIVOT_X + Math.sin(theta) * opt.visualPx;
-    const bobY = PIVOT_Y + Math.cos(theta) * opt.visualPx;
+    const seatX = PIVOT_X + Math.sin(theta) * opt.visualPx;
+    const seatY = PIVOT_Y + Math.cos(theta) * opt.visualPx;
 
-    // Draw slowly turning brass gear inside clock tower
-    this.gearGfx.clear();
-    const gx = PIVOT_X;
-    const gy = PIVOT_Y + 34;
-    this.gearGfx.lineStyle(2, 0x78562b, 0.55);
-    this.gearGfx.strokeCircle(gx, gy, 16);
-    for (let i = 0; i < 8; i++) {
-      const a = this.phaseRad * 0.25 + (i * Math.PI) / 4;
-      this.gearGfx.lineBetween(gx + Math.cos(a) * 14, gy + Math.sin(a) * 14, gx + Math.cos(a) * 20, gy + Math.sin(a) * 20);
+    // Move the rideable swing platform & carry player smoothly when standing on it!
+    const dx = seatX - this.prevSeatX;
+    const dy = seatY - this.prevSeatY;
+    const pBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+    const standingOnSeat =
+      pBody.blocked.down &&
+      Math.abs(this.player.sprite.x - this.prevSeatX) <= 26 &&
+      Math.abs(this.player.sprite.y + 8 - this.prevSeatY) <= 12;
+
+    if (standingOnSeat) {
+      this.player.sprite.x += dx;
+      this.player.sprite.y += dy;
     }
 
-    // Draw pendulum string & strictly neutral identical bob (same size whether 50 g or 500 g!)
-    this.pendulumGfx.clear();
-    // Equilibrium dashed centerline
-    this.pendulumGfx.lineStyle(1, 0x94a3b8, 0.35);
-    for (let y = PIVOT_Y + 6; y < FLOOR_Y - 12; y += 6) {
-      this.pendulumGfx.lineBetween(PIVOT_X, y, PIVOT_X, y + 3);
+    this.seatCollider.setPosition(seatX, seatY);
+    this.seatBody.updateFromGameObject();
+    this.prevSeatX = seatX;
+    this.prevSeatY = seatY;
+
+    // Rhythmic park gate: opens every 2.0 s (0.5 Hz) when synced (or stays open once you land on right terrace while synced!)
+    this.gateCycleTimer = (this.gateCycleTimer + dt) % 2.0;
+    const onRightTerrace = this.player.sprite.x >= POND_RIGHT + 4 && this.player.sprite.y <= RIGHT_FLOOR_Y + 4;
+    if (isTarget && onRightTerrace && !this.syncedForever) {
+      this.syncedForever = true;
+      sfx.switchClick();
+      burstParticles(this, GATE_X, RIGHT_FLOOR_Y - 24, 0x10b981, 18, 22);
     }
-    // Pendulum rod
-    const rodColor = this.unlocked || isTarget ? 0x34d399 : 0xe2e8f0;
-    this.pendulumGfx.lineStyle(3, 0x0f172a, 0.95).lineBetween(PIVOT_X, PIVOT_Y, bobX, bobY);
-    this.pendulumGfx.lineStyle(1.5, rodColor, 1).lineBetween(PIVOT_X, PIVOT_Y, bobX, bobY);
-    // Neutral brass bob (strictly identical size for 50 g and 500 g!)
-    this.pendulumGfx.fillStyle(0x0f172a, 1).fillCircle(bobX, bobY, 8);
-    this.pendulumGfx.fillStyle(isTarget || this.unlocked ? 0x10b981 : 0xf59e0b, 1).fillCircle(bobX, bobY, 6);
-    this.pendulumGfx.fillStyle(0xfef3c7, 0.9).fillCircle(bobX - 2, bobY - 2, 2);
 
-    // Sync labels & proximity focus
-    const cam = this.cameras.main;
-    this.massLabel.setText(`Pesa: ${massG} g`);
-    this.massLabel.setWorldPos(MASS_CONSOLE_X, FLOOR_Y - 34, cam);
-    this.massLabel.setVariant(nearMass ? 'active' : 'crate');
-    this.massLabel.setFocused(nearMass);
-    if (nearMass) this.drawFocusBracket(MASS_CONSOLE_X, FLOOR_Y - 12, 30, 26, 0xfbbf24);
+    const shouldBeOpen = this.syncedForever || (isTarget && this.gateCycleTimer < 1.35);
+    if (shouldBeOpen !== this.gateIsOpenNow) {
+      this.gateIsOpenNow = shouldBeOpen;
+      this.gateBody.enable = !shouldBeOpen;
+      this.gateLight.setColor(shouldBeOpen ? 0x10b981 : 0xef4444);
+      this.tweens.add({
+        targets: this.gateDoor,
+        scaleY: shouldBeOpen ? 0.12 : 1,
+        y: shouldBeOpen ? RIGHT_FLOOR_Y - 40 : RIGHT_FLOOR_Y - 21,
+        duration: 240,
+        ease: 'Quad.easeOut'
+      });
+    }
 
-    this.lenLabel.setText(`Hilo: ${opt.label}`);
-    this.lenLabel.setWorldPos(LEN_CONSOLE_X, FLOOR_Y - 34, cam);
-    this.lenLabel.setVariant(nearLen ? 'active' : 'crate');
-    this.lenLabel.setFocused(nearLen);
-    if (nearLen) this.drawFocusBracket(LEN_CONSOLE_X, FLOOR_Y - 12, 30, 26, 0x38bdf8);
+    // Draw swing chains + wooden platform seat
+    this.swingGfx.clear();
+    const chainCol = isTarget ? 0x34d399 : 0xe2e8f0;
+    this.swingGfx.lineStyle(2.5, 0x0f172a, 0.95);
+    this.swingGfx.lineBetween(PIVOT_X - 10, PIVOT_Y, seatX - 14, seatY - 2);
+    this.swingGfx.lineBetween(PIVOT_X + 10, PIVOT_Y, seatX + 14, seatY - 2);
+    this.swingGfx.lineStyle(1.2, chainCol, 1);
+    this.swingGfx.lineBetween(PIVOT_X - 10, PIVOT_Y, seatX - 14, seatY - 2);
+    this.swingGfx.lineBetween(PIVOT_X + 10, PIVOT_Y, seatX + 14, seatY - 2);
 
-    // Causal cable from clock base -> right exit gate
+    // Wooden swing platform seat (44x8)
+    this.swingGfx.fillStyle(0x0f172a, 1).fillRect(seatX - 22, seatY - 4, 44, 8);
+    this.swingGfx.fillStyle(isTarget ? 0x10b981 : 0xd97706, 1).fillRect(seatX - 20, seatY - 3, 40, 6);
+    this.swingGfx.fillStyle(0xfef3c7, 0.85).fillRect(seatX - 19, seatY - 3, 38, 2);
+
+    // Causal cable along right terrace to exit gate
     this.drawCausalCable(
       [
-        [PIVOT_X + 36, FLOOR_Y + 6],
-        [GATE_X, FLOOR_Y + 6],
-        [GATE_X, FLOOR_Y - 2]
+        [POND_RIGHT + 6, RIGHT_FLOOR_Y + 6],
+        [GATE_X, RIGHT_FLOOR_Y + 6],
+        [GATE_X, RIGHT_FLOOR_Y - 2]
       ],
-      this.unlocked
+      this.gateIsOpenNow
     );
 
-    // Unlock gate once tuned to f = 0,5 Hz (T = 2,0 s) for 0.8s
-    if (!this.unlocked && isTarget) {
-      this.syncTimer += dt;
-      if (this.syncTimer >= 0.8) {
-        this.unlocked = true;
-        sfx.switchClick();
-        this.shakeMicro(0.005, 110);
-        burstParticles(this, PIVOT_X, PIVOT_Y + 46, 0x10b981, 20, 24);
-        this.panCameraBriefly(GATE_X, 900);
+    // Sync world labels
+    const cam = this.cameras.main;
+    this.massLabel.setText(`Carga: ${massKg} kg`);
+    this.massLabel.setWorldPos(MASS_POST_X, LEFT_FLOOR_Y - 34, cam);
+    this.massLabel.setVariant(nearMass ? 'active' : 'crate');
+    this.massLabel.setFocused(nearMass);
+    if (nearMass) this.drawFocusBracket(MASS_POST_X, LEFT_FLOOR_Y - 12, 28, 24, 0xfbbf24);
 
-        if (!this.gateOpen) {
-          this.gateOpen = true;
-          this.tweens.add({
-            targets: this.gateDoor,
-            scaleY: 0.12,
-            y: FLOOR_Y - 40,
-            duration: 420,
-            ease: 'Quad.easeOut'
-          });
-          this.gateBody.enable = false;
-          this.gateLight.setColor(0x10b981);
-        }
-      }
-    }
+    this.chainLabel.setText(`Cadena: ${opt.label}`);
+    this.chainLabel.setWorldPos(CHAIN_POST_X, LEFT_FLOOR_Y - 50, cam);
+    this.chainLabel.setVariant(nearChain ? 'active' : 'crate');
+    this.chainLabel.setFocused(nearChain);
+    if (nearChain) this.drawFocusBracket(CHAIN_POST_X, LEFT_FLOOR_Y - 12, 28, 24, 0x38bdf8);
 
-    const fmtPeriod = opt.periodS.toFixed(1).replace('.', ',');
-    const fmtFreq = freqHz.toFixed(2).replace('.', ',');
+    const fmtT = opt.periodS.toFixed(1).replace('.', ',');
+    const fmtF = freqHz.toFixed(2).replace('.', ',');
     this.hud.setTechBoard([
-      { text: 'Meta: f = 0,50 Hz', tone: this.unlocked ? 'ok' : 'accent' },
+      { text: 'Compuerta: f = 0,50 Hz', tone: isTarget ? 'ok' : 'accent' },
       {
-        text: this.massHintFlash > 0 ? `Pesa: ${massG} g (¡T no cambió!)` : `Pesa: ${massG} g`,
+        text: this.massHintFlash > 0 ? `Carga: ${massKg} kg (¡T no cambió!)` : `Carga: ${massKg} kg`,
         tone: this.massHintFlash > 0 ? 'vector' : 'dim'
       },
-      { text: `Hilo: ${opt.label}`, tone: 'accent' },
-      { text: `T = ${fmtPeriod} s`, tone: isTarget ? 'ok' : 'vector' },
-      { text: `f = ${fmtFreq} Hz${this.unlocked ? ' ✓' : ''}`, tone: isTarget ? 'ok' : 'warn' }
+      { text: `Cadena: ${opt.label}`, tone: 'accent' },
+      { text: `T = ${fmtT} s`, tone: isTarget ? 'ok' : 'vector' },
+      { text: `f = ${fmtF} Hz${isTarget ? ' ✓ ¡Subite!' : ''}`, tone: isTarget ? 'ok' : 'warn' }
     ]);
 
-    if (!this.roomDone && this.gateOpen && this.player.sprite.x >= 478) {
+    if (!this.roomDone && this.gateIsOpenNow && this.player.sprite.x >= 492) {
       this.finishRoom();
     }
   }

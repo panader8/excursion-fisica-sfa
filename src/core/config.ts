@@ -117,18 +117,18 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     unit: 2,
     sceneKey: SCENE_KEYS.ROOM_2_1,
     shortTitle: 'Sala 2.1',
-    title: 'El Taller del Relojero',
+    title: 'Las Hamacas del Parque',
     topic: 'Péndulo, Período (T) y Frecuencia (f)',
     radioIntro:
-      '«El reloj antiguo se atrasa. Necesita oscilar exactamente a f = 0,5 Hz para abrir el taller. Probá cambiar la pesa o el largo del hilo.»',
+      '«La compuerta del Parque Independencia se abre cada 2 s (f = 0,5 Hz). Ajustá la hamaca, subite a ella y saltá al andén en sincronía.»',
     bookletSection: 'Unidad 2 · Vibraciones, Péndulo, Período y Frecuencia',
     bookletHint:
-      'Repasá el isocronismo del péndulo (la masa NO cambia el período) y la relación inversa f = 1/T.',
-    lawTitle: 'La masa no apura al péndulo: manda el largo del hilo',
+      'Repasá el Desafío 1 y el Ejemplo resuelto 1: la masa (35 kg vs 70 kg) NO cambia el período, solo el largo de la cadena (f = 1/T).',
+    lawTitle: 'La masa no apura la hamaca: manda el largo de la cadena',
     lawText:
-      'Aunque colgaste una pesa diez veces más pesada (500 g en vez de 50 g), el péndulo tardó exactamente lo mismo en ir y volver. Para lograr f = 0,5 Hz necesitabas un período de T = 2 s, y eso solo se consigue ajustando el largo del hilo.',
+      'Aunque cambiaste la carga de 35 kg a 70 kg, la hamaca tardó exactamente lo mismo en ir y volver. Para sincronizarte con la compuerta de 0,5 Hz necesitabas un período T = 2 s, y eso solo se logró eligiendo el largo correcto de la cadena.',
     lawTakeaway:
-      'En un péndulo simple el período T depende del largo del hilo, nunca de la masa. Y frecuencia y período son inversos: f = 1/T.',
+      'En un péndulo o hamaca el período T depende del largo del hilo/cadena, nunca de la masa. Y frecuencia y período son inversos: f = 1/T.',
     nextRoom: '2.2'
   },
   {
@@ -137,17 +137,17 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     sceneKey: SCENE_KEYS.ROOM_2_2,
     shortTitle: 'Sala 2.2',
     title: 'Las Olas de la Rambla',
-    topic: 'Amplitud (A), Longitud de onda (λ) y v = λ · f',
+    topic: 'Energía sin materia, Amplitud (A) y v = λ · f',
     radioIntro:
-      '«Las olas viajan siempre a v = 6 m/s. Ajustá frecuencia y amplitud para que las dos boyas (separadas 3 m) suban juntas hasta los sensores.»',
+      '«Las olas viajan a v = 6 m/s pero las boyas no avanzan: solo suben y bajan. Ajustá f y A para saltar de boya en boya hasta el muelle alto.»',
     bookletSection: 'Unidad 2 · Anatomía de una onda y Rapidez (v = λ · f)',
     bookletHint:
-      'Si v = 6 m/s es constante y querés λ = 3 m, usá v = λ · f para hallar f. Recordá que la amplitud cambia la altura, no la rapidez.',
+      'Las boyas están separadas 3 m. Con v = 6 m/s constante, buscá qué frecuencia da λ = 3 m para que suban juntas, y subí la amplitud A para llegar al muelle alto.',
     lawTitle: 'La ola lleva energía, no arrastra la boya',
     lawText:
-      'Las boyas subieron y bajaron en el mismo lugar sin viajar a la costa. Al subir la frecuencia f a 2 Hz acortaste la longitud de onda a λ = 3 m (porque v = λ · f = 6 m/s es fija en el agua), y al subir la amplitud A diste la altura justa para tocar los sensores.',
+      'Comprobaste en vivo que las boyas solo suben y bajan en su lugar sin viajar hacia la orilla. Al elegir f = 2 Hz lograste λ = 3 m (por v = λ · f) para que todas suban a la vez, y con mayor amplitud A alcanzaste la altura del muelle sin cambiar la rapidez del agua.',
     lawTakeaway:
-      'En un mismo medio la rapidez v no cambia: si subís f, se acorta λ. La amplitud A controla la energía y altura, nunca la velocidad.',
+      'Una onda transporta energía, no materia. En un mismo medio v es constante: subir f acorta λ, y la amplitud A cambia la altura, no la velocidad.',
     nextRoom: '2.3'
   },
   {
@@ -155,18 +155,18 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     unit: 2,
     sceneKey: SCENE_KEYS.ROOM_2_3,
     shortTitle: 'Sala 2.3',
-    title: 'Cruce de Pulsos',
+    title: 'La Soga de Pulsos',
     topic: 'Interferencia Constructiva y Destructiva',
     radioIntro:
-      '«Dos barreras de ondas bloquean el laboratorio: primero anulá la onda de +6 cm (0 cm) para bajar la barrera; luego reforzá +4 cm hasta +8 cm.»',
+      '«Primero anulá los pulsos de +6 cm que te empujan hacia atrás (0 cm). Después sumá un pulso a +4 cm para catapultarte hasta la salida alta.»',
     bookletSection: 'Unidad 2 · Principio de superposición e Interferencia',
     bookletHint:
-      'Cresta + valle igual se anulan (interferencia destructiva). Cresta + cresta se suman (interferencia constructiva).',
+      'Cresta + valle igual se anulan (interferencia destructiva). Cresta + cresta se suman y duplican la altura (interferencia constructiva).',
     lawTitle: 'Cuando dos ondas se cruzan, sus alturas se suman',
     lawText:
-      'Para apagar la barrera de +6 cm necesitaste un pulso opuesto de -6 cm (interferencia destructiva, como los auriculares con cancelación de ruido). Luego sumaste +4 cm a otra cresta de +4 cm para duplicar la altura hasta +8 cm (interferencia constructiva).',
+      'Para frenar los pulsos de +6 cm lanzaste un pulso opuesto de -6 cm (interferencia destructiva: se aplanaron a 0 cm y luego siguieron intactos). Al final sumaste +4 cm a otra cresta de +4 cm para lograr +8 cm y catapultarte hasta la repisa.',
     lawTakeaway:
-      'En la superposición, crestas iguales se refuerzan (constructiva) y cresta con valle igual se cancelan (destructiva).',
+      'En la superposición, crestas iguales se refuerzan (constructiva) y cresta con valle igual se anulan (destructiva).',
     nextRoom: '2.4'
   },
   {
@@ -175,17 +175,17 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     sceneKey: SCENE_KEYS.ROOM_2_4,
     shortTitle: 'Sala 2.4',
     title: 'La Cuerda Estacionaria',
-    topic: 'Reflexión, Ondas Estacionarias: Nodos y Antinodos',
+    topic: 'Ondas Estacionarias: Nodos y Antinodos',
     radioIntro:
-      '«Sintonizá la frecuencia de la cuerda fija para formar exactamente 3 panzas (antinodos) que toquen los 3 sensores a la vez.»',
+      '«En la cuerda vibrante los NODOS son suelo quieto y los ANTINODOS te lanzan como trampolín. Elegí la frecuencia para cruzar bajo las vigas y saltar a la salida.»',
     bookletSection: 'Unidad 2 · Reflexión y Ondas Estacionarias',
     bookletHint:
-      'Al duplicar o triplicar la frecuencia fundamental aparecen 2 o 3 panzas (antinodos) separadas por puntos quietos llamados nodos.',
-    lawTitle: 'Puntos que vibran al máximo y puntos quietos en la misma cuerda',
+      'Buscá el modo armónico que coloca un NODO (punto quieto) justo debajo de las vigas centrales y un ANTINODO (panza) delante de la repisa alta.',
+    lawTitle: 'Puntos quietos y trampolines en la misma cuerda',
     lawText:
-      'Al rebotar la onda en los extremos fijos, la onda que va y la que vuelve interfieren creando una onda estacionaria. Al triplicar la frecuencia inicial (3 Hz) aparecieron 3 antinodos de vibración máxima y 4 nodos completamente quietos.',
+      'Con 2 panzas (f = 2 Hz), el nodo central quedó justo debajo de las vigas bajas permitiéndote pasar sin rebotar, mientras que el antinodo derecho te impulsó al máximo hasta la plataforma de salida.',
     lawTakeaway:
-      'En una onda estacionaria los nodos nunca se mueven (interferencia destructiva) y los antinodos vibran al máximo (constructiva).'
+      'En una onda estacionaria los nodos permanecen quietos (interferencia destructiva) y los antinodos vibran al máximo (interferencia constructiva).'
   }
 ];
 
