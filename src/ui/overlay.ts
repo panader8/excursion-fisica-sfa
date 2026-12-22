@@ -368,13 +368,14 @@ class OverlayManager {
             <span class="radio-tag"><span class="radio-dot"></span> ((•)) HANDY · CONSIGNA</span>
             <span class="radio-room-pill">${room.shortTitle} · ${room.title}</span>
           </div>
-          <p class="radio-text">${text}</p>
+          <p class="radio-text"></p>
           <div class="radio-footer">
             <span class="radio-topic">Tema: ${room.topic}</span>
             <button class="radio-close" type="button">OK</button>
           </div>
         </div>
       `;
+      setFormattedArrowText(backdrop.querySelector('.radio-text') as HTMLElement, text);
       backdrop.querySelector('.radio-close')!.addEventListener('click', () => {
         sfx.unlock();
         sfx.switchClick();
@@ -442,6 +443,8 @@ class OverlayManager {
           </div>
         </div>
       `;
+      setFormattedArrowText(bd.querySelector('.modal-body') as HTMLElement, room.lawText);
+      setFormattedArrowText(bd.querySelector('.modal-takeaway p') as HTMLElement, room.lawTakeaway);
       bd.querySelector('#cc-retry')!.addEventListener('click', () => {
         bd.remove();
         onRetry?.();
