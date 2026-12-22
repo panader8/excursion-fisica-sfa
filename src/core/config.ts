@@ -71,13 +71,13 @@ export const UNIT1_ROOMS: RoomMeta[] = [
     title: 'La Cinchada del Patio',
     topic: 'Fuerzas colineales y prefijo kilo-',
     radioIntro:
-      '«¡Cinchada en el patio! El equipo izquierdo tira con ← 200 N. Sumá compañeros a tu soga para ganar con exactamente 100 N → sin romperla.»',
+      '«La soga arranca empatada (150 N de cada lado). Llevá compañeros al lado izquierdo o derecho para ganar con exactamente 100 N → sin romper la soga.»',
     bookletSection: 'Unidad 1 · Prefijos del SI y Vectores colineales',
     bookletHint:
       'Repasá el prefijo kilo- (k = ×1000) y el Ejemplo resuelto 4 (la cinchada): fuerzas del mismo sentido se suman y sentidos opuestos se restan.',
     lawTitle: 'En una fuerza importa cuánto tirás… y hacia dónde',
     lawText:
-      'En la cinchada, las fuerzas que tiran para el mismo lado se suman y las que tiran en sentidos opuestos se restan. Con los dos compañeros de 120 N y 80 N empatabas en 0 N; para ganar con 100 N → justos necesitabas sumar 120 N y 0,18 kN (180 N).',
+      'En la cinchada podés llegar al mismo resultado de varias maneras: sumando fuerzas del mismo lado o compensando con fuerzas opuestas del otro. Si acumulás demasiada diferencia de golpe, la soga no aguanta y se corta.',
     lawTakeaway:
       'Ojo con los prefijos como “kilo” (kN): esconden un ×1000 adentro. Una fuerza que parece chiquita escrita en kilonewtons puede ser la más grande de todas.',
     nextRoom: '1.3'
