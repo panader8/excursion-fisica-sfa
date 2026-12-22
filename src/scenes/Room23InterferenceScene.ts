@@ -243,6 +243,7 @@ export class Room23InterferenceScene extends BaseRoomScene {
           });
           this.gateBody.enable = false;
           this.gateLight.setColor(0x10b981);
+          this.panCameraBriefly(DOOR_X, 1750);
         }
       }
     } else {

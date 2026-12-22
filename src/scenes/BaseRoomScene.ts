@@ -179,13 +179,14 @@ export abstract class BaseRoomScene extends Phaser.Scene {
   }
 
   /**
-   * Briefly pans the camera to show an off-screen cause-and-effect payoff (e.g. gate opening).
+   * Smoothly pans the camera to show an off-screen cause-and-effect payoff (e.g. gate opening),
+   * holding clearly on the target before returning to the player.
    */
-  protected panCameraBriefly(targetWorldX: number, durationMs = 950): void {
+  protected panCameraBriefly(targetWorldX: number, durationMs = 1750): void {
     const maxScroll = Math.max(0, this.worldWidth - VIRTUAL_WIDTH);
     if (maxScroll <= 4) return;
     this.panOverrideX = Phaser.Math.Clamp(targetWorldX - VIRTUAL_WIDTH / 2, 0, maxScroll);
-    this.panTimerMs = durationMs;
+    this.panTimerMs = Math.max(durationMs, 1750);
   }
 
   protected shakeMicro(intensity = 0.006, durationMs = 110): void {
@@ -256,7 +257,8 @@ export abstract class BaseRoomScene extends Phaser.Scene {
         );
       }
       if (!useInstantSnap) {
-        this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * 5.2));
+        const lerpRate = this.panTimerMs > 0 && this.panOverrideX !== null ? 7.5 : 5.2;
+        this.camFloatX = Phaser.Math.Linear(this.camFloatX, targetX, Math.min(1, dt * lerpRate));
       }
     }
     this.cameras.main.scrollX = Math.round(this.camFloatX);
@@ -284,7 +286,8 @@ export abstract class BaseRoomScene extends Phaser.Scene {
               : this.player.sprite.x + this.player.facing * 20;
           const focusScreenPx = ((focusWorldX - this.cameras.main.scrollX) / VIRTUAL_WIDTH) * stageW;
           targetPan = Phaser.Math.Clamp(frameW / 2 - focusScreenPx, minPan, 0);
-          this.portraitPanX = Phaser.Math.Linear(this.portraitPanX, targetPan, Math.min(1, dt * 6));
+          const portraitLerp = this.panTimerMs > 0 && this.panOverrideX !== null ? 7.5 : 6;
+          this.portraitPanX = Phaser.Math.Linear(this.portraitPanX, targetPan, Math.min(1, dt * portraitLerp));
         }
         this.stageEl.style.transform = `translate3d(${Math.round(this.portraitPanX)}px, 0, 0)`;
       } else if (this.stageEl.style.transform) {
