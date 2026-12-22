@@ -472,7 +472,7 @@ body {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -480,45 +480,115 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text);
+  gap: 6px;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 179, 226, 0.34);
+  background: linear-gradient(180deg, rgba(28, 43, 74, 0.94), rgba(14, 24, 44, 0.96));
+  color: #e2e8f0;
   font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 800;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  transition: transform 0.08s ease, border-color 0.14s ease, background-color 0.14s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.08s ease,
+    border-color 0.14s ease,
+    background 0.14s ease,
+    box-shadow 0.14s ease,
+    color 0.14s ease;
+}
+
+.hud-btn .hud-ico {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
 }
 
 .hud-btn:hover {
-  border-color: var(--border-strong);
-  background: rgba(30, 48, 82, 0.95);
+  border-color: rgba(148, 197, 255, 0.72);
+  background: linear-gradient(180deg, rgba(38, 60, 102, 0.96), rgba(20, 34, 62, 0.98));
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 16px rgba(0, 0, 0, 0.42);
 }
 
 .hud-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .hud-btn.accent {
-  border-color: rgba(251, 191, 36, 0.65);
-  color: var(--amber);
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(180deg, rgba(66, 44, 12, 0.94), rgba(38, 25, 8, 0.96));
+  color: #fcd34d;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.22),
+    0 4px 14px rgba(245, 158, 11, 0.24);
+}
+
+.hud-btn.accent:hover {
+  border-color: #fde68a;
+  color: #fef3c7;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.3),
+    0 6px 18px rgba(245, 158, 11, 0.36);
 }
 
 .hud-btn.primary {
-  border-color: rgba(56, 189, 248, 0.65);
-  color: var(--cyan);
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(180deg, rgba(14, 52, 88, 0.94), rgba(10, 32, 58, 0.96));
+  color: #7dd3fc;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.2),
+    0 4px 14px rgba(14, 165, 233, 0.22);
+}
+
+.hud-btn.primary:hover {
+  border-color: #bae6fd;
+  color: #f0f9ff;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.3),
+    0 6px 18px rgba(14, 165, 233, 0.36);
+}
+
+.hud-btn.muted {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.28);
 }
 
 .hud-btn.mint {
-  background: rgba(16, 120, 82, 0.95);
-  border-color: var(--mint);
+  background: linear-gradient(180deg, rgba(16, 138, 94, 0.96), rgba(10, 96, 66, 0.98));
+  border-color: #34d399;
   color: #ecfdf5;
+}
+
+@media (max-height: 450px) {
+  .hud-actions {
+    gap: 6px;
+  }
+
+  .hud-btn {
+    min-width: 38px;
+    height: 36px;
+    padding: 0 9px;
+    border-radius: 10px;
+  }
+
+  .hud-btn .hud-ico {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 /* =========================================================

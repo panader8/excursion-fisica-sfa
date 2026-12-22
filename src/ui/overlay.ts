@@ -64,6 +64,15 @@ function setFormattedArrowText(target: HTMLElement, text: string): void {
   }
 }
 
+const HUD_ICONS = {
+  book: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H4.5A2.5 2.5 0 0 0 2 20V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 22 20V5.5Z"/></svg>',
+  reset: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  soundOn: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5.5a9.5 9.5 0 0 1 0 13"/></svg>',
+  soundOff: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>',
+  fullscreen: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+  home: '<svg class="hud-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>'
+} as const;
+
 class OverlayManager {
   private appEl: HTMLElement;
   private topSlot: HTMLElement;
@@ -205,8 +214,8 @@ class OverlayManager {
       </div>
       <div class="hud-actions">
         <button class="hud-btn mint" id="btn-install-pwa" type="button" title="Instalar como App (sin barra del navegador)" hidden>📲 Instalar</button>
-        <button class="hud-btn" id="btn-fs-hub" type="button" title="Pantalla completa">⛶</button>
-        <button class="hud-btn" id="btn-mute-hub" type="button" title="Audio"></button>
+        <button class="hud-btn" id="btn-fs-hub" type="button" title="Pantalla completa" aria-label="Pantalla completa">${HUD_ICONS.fullscreen}</button>
+        <button class="hud-btn" id="btn-mute-hub" type="button" title="Audio" aria-label="Audio"></button>
       </div>
     `;
     this.topSlot.appendChild(bar);
@@ -296,11 +305,11 @@ class OverlayManager {
         <span class="badge-title">${room.shortTitle} · ${room.title}</span>
       </div>
       <div class="hud-actions">
-        <button class="hud-btn accent" id="btn-booklet" type="button" title="Qué sección del cuadernillo mirar">📖 ?</button>
-        <button class="hud-btn" id="btn-reset" type="button" title="Reiniciar sala (R)">↻</button>
-        <button class="hud-btn" id="btn-mute" type="button" title="Audio"></button>
-        <button class="hud-btn" id="btn-fs" type="button" title="Pantalla completa">⛶</button>
-        <button class="hud-btn primary" id="btn-hub" type="button" title="Volver al Colectivo">⌂</button>
+        <button class="hud-btn accent" id="btn-booklet" type="button" title="Volver a leer la consigna del Handy" aria-label="Consigna del Handy">${HUD_ICONS.book}</button>
+        <button class="hud-btn" id="btn-reset" type="button" title="Reiniciar sala (R)" aria-label="Reiniciar sala">${HUD_ICONS.reset}</button>
+        <button class="hud-btn" id="btn-mute" type="button" title="Audio" aria-label="Audio"></button>
+        <button class="hud-btn" id="btn-fs" type="button" title="Pantalla completa" aria-label="Pantalla completa">${HUD_ICONS.fullscreen}</button>
+        <button class="hud-btn primary" id="btn-hub" type="button" title="Volver al Colectivo" aria-label="Volver al Colectivo">${HUD_ICONS.home}</button>
       </div>
     `;
     this.topSlot.appendChild(bar);
@@ -343,12 +352,6 @@ class OverlayManager {
       sfx.switchClick();
       opts.onHub();
     });
-    (bar.querySelector('#btn-booklet') as HTMLButtonElement).addEventListener('click', () => {
-      sfx.unlock();
-      sfx.radioBeep();
-      this.openBookletModal(room);
-    });
-
     // Handy Full-Screen Briefing Modal (blocks play until user reads and clicks OK)
     let radioEl: HTMLDivElement | null = null;
     const dismissRadio = () => {
@@ -357,7 +360,7 @@ class OverlayManager {
         radioEl = null;
       }
     };
-    const showRadio = (text: string) => {
+    const showRadio = (text: string, triggerIntroPan = true) => {
       dismissRadio();
       input.clearTouch();
       const backdrop = document.createElement('div');
@@ -380,12 +383,19 @@ class OverlayManager {
         sfx.unlock();
         sfx.switchClick();
         dismissRadio();
-        opts.onRadioDismiss?.();
+        if (triggerIntroPan) {
+          opts.onRadioDismiss?.();
+        }
       });
       this.modalSlot.appendChild(backdrop);
       radioEl = backdrop;
       sfx.radioBeep();
     };
+
+    (bar.querySelector('#btn-booklet') as HTMLButtonElement).addEventListener('click', () => {
+      sfx.unlock();
+      showRadio(room.radioIntro, false);
+    });
 
     // Tactile Horizontal Multi-Touch Controls
     const touch = document.createElement('div');
@@ -605,7 +615,8 @@ class OverlayManager {
 
   private wireMuteButton(btn: HTMLButtonElement): void {
     const sync = () => {
-      btn.textContent = sfx.isMuted() ? '🔇' : '🔊';
+      btn.innerHTML = sfx.isMuted() ? HUD_ICONS.soundOff : HUD_ICONS.soundOn;
+      btn.classList.toggle('muted', sfx.isMuted());
       btn.title = sfx.isMuted() ? 'Activar audio' : 'Silenciar audio';
     };
     sync();
