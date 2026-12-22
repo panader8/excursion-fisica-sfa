@@ -5,77 +5,61 @@ import { burstParticles, type DynamicLightHandle } from '../core/lighting';
 import { overlay, type WorldLabelHandle } from '../ui/overlay';
 import { BaseRoomScene } from './BaseRoomScene';
 
-interface ChainOption {
-  label: string;
+interface SwingDef {
+  id: number;
+  labelText: string;
   lengthM: number;
-  periodS: number;
+  periodS: number; // T = 2 * sqrt(L)
+  freqHz: number;  // f = 1 / T
+  x: number;
   visualPx: number;
   arcRad: number;
-  hitsBell: boolean;
+  label: WorldLabelHandle;
 }
 
-interface ParkCrate {
-  id: '35' | '70';
+interface BackpackItem {
+  id: 'light' | 'heavy';
   labelText: string;
   massKg: number;
   homeX: number;
   homeY: number;
-  location: 'ground' | 'held' | 'plate';
-  sprite: Phaser.GameObjects.Image;
+  location: 'ground' | 'held' | 'npc';
+  gfx: Phaser.GameObjects.Graphics;
   shadow: Phaser.GameObjects.Ellipse;
   label: WorldLabelHandle;
 }
 
 const WORLD_WIDTH = 560;
-const LEFT_FLOOR_Y = 144;
-const RIGHT_FLOOR_Y = 134;
-// 180 px wide lake: impossible to jump across (max flat jump ≈ 77 px)!
-const POND_LEFT = 176;
-const POND_RIGHT = 356;
-const PIVOT_X = 266;
-const PIVOT_Y = 30;
-const PULLEY_X = 158;
-const BELL_X = 332;
-const BELL_Y = 104;
-const CLOCK_X = 382;
-const PLATE_X = 434;
-const GATE_X = 504;
-const CRATE_SIZE = 24;
+const FLOOR_Y = 148;
+const BAR_Y = 46; // Safely below top HUD + techBoard (y < 44)
+const GATE_X = 498;
+const INITIAL_SWING_IDX = 2; // Starts on L = 1,00 m (T = 2,0 s, f = 0,50 Hz)
+const TARGET_SWING_IDX = 0;  // Target: L = 0,25 m (T = 1,0 s, f = 1,00 Hz -> twice as fast!)
 
-// 3 physical chain lengths:
-// - 0,25 m (T=1s): short & high, cannot reach piers or bell
-// - 1,00 m (T=2s): reaches both piers and strikes bell every 2.0s (matches 0.5 Hz park clock!)
-// - 2,25 m (T=3s, initial): reaches piers & bell, but clock needle drains in 2.0s before next strike!
-const CHAIN_OPTIONS: ChainOption[] = [
-  { label: '0,25 m', lengthM: 0.25, periodS: 1.0, visualPx: 46, arcRad: 0.36, hitsBell: false },
-  { label: '1,00 m', lengthM: 1.0, periodS: 2.0, visualPx: 88, arcRad: 0.68, hitsBell: true },
-  { label: '2,25 m', lengthM: 2.25, periodS: 3.0, visualPx: 94, arcRad: 0.64, hitsBell: true }
+const SWING_SPECS = [
+  { labelText: 'L = 0,25 m', lengthM: 0.25, periodS: 1.0, freqHz: 1.0, x: 196, visualPx: 26, arcRad: 0.42 },
+  { labelText: 'L = 0,50 m', lengthM: 0.50, periodS: Math.SQRT2, freqHz: 1 / Math.SQRT2, x: 264, visualPx: 44, arcRad: 0.40 },
+  { labelText: 'L = 1,00 m', lengthM: 1.00, periodS: 2.0, freqHz: 0.5, x: 332, visualPx: 64, arcRad: 0.36 },
+  { labelText: 'L = 2,25 m', lengthM: 2.25, periodS: 3.0, freqHz: 1 / 3, x: 400, visualPx: 86, arcRad: 0.30 }
 ];
 
 export class Room21PendulumScene extends BaseRoomScene {
-  private chainIdx = 2; // Initial: 2,25 m (T = 3,0 s -> too slow for 2,0 s clock!)
+  private swings: SwingDef[] = [];
+  private backpacks: BackpackItem[] = [];
+  private heldPack: BackpackItem | null = null;
+  private npcPack: BackpackItem | null = null;
+
+  private activeSwingIdx = INITIAL_SWING_IDX;
+  private npcTargetIdx: number | null = null;
+  private npcWalkX = SWING_SPECS[INITIAL_SWING_IDX].x;
+  private npcState: 'swinging' | 'walking' = 'swinging';
   private phaseRad = 0;
-  private prevTheta = 0;
-  private prevSeatX = PIVOT_X;
-  private prevSeatY = PIVOT_Y + 94;
-
-  // Park Clock state: drains in 2.0 s (0.5 Hz); 2 consecutive bell strikes keep clock locked open!
-  private clockCharge = 0; // 0..1 (drains at 1 / 2.08 s^-1 for tiny human-friendly margin)
-  private consecutiveHits = 0;
-  private bellFlash = 0;
-  private clockSynced = false;
-
-  private crates: ParkCrate[] = [];
-  private heldCrate: ParkCrate | null = null;
-  private plateCrate: ParkCrate | null = null;
+  private targetCycleCount = 0;
+  private prevSin = 0;
+  private packFlashTimer = 0;
 
   private swingGfx!: Phaser.GameObjects.Graphics;
-  private clockGfx!: Phaser.GameObjects.Graphics;
-  private seatCollider!: Phaser.GameObjects.Rectangle;
-  private seatBody!: Phaser.Physics.Arcade.StaticBody;
-  private pulleyLabel!: WorldLabelHandle;
-
-  private plateSprite!: Phaser.GameObjects.Image;
+  private npcGfx!: Phaser.GameObjects.Graphics;
   private gateDoor!: Phaser.GameObjects.Image;
   private gateBody!: Phaser.Physics.Arcade.StaticBody;
   private gateLight!: DynamicLightHandle;
@@ -86,16 +70,18 @@ export class Room21PendulumScene extends BaseRoomScene {
   }
 
   public create(): void {
-    this.chainIdx = 2;
+    this.swings = [];
+    this.backpacks = [];
+    this.heldPack = null;
+    this.npcPack = null;
+    this.activeSwingIdx = INITIAL_SWING_IDX;
+    this.npcTargetIdx = null;
+    this.npcWalkX = SWING_SPECS[INITIAL_SWING_IDX].x;
+    this.npcState = 'swinging';
     this.phaseRad = 0;
-    this.prevTheta = 0;
-    this.clockCharge = 0;
-    this.consecutiveHits = 0;
-    this.bellFlash = 0;
-    this.clockSynced = false;
-    this.crates = [];
-    this.heldCrate = null;
-    this.plateCrate = null;
+    this.targetCycleCount = 0;
+    this.prevSin = 0;
+    this.packFlashTimer = 0;
     this.gateOpen = false;
 
     this.initRoomBase({
@@ -103,135 +89,120 @@ export class Room21PendulumScene extends BaseRoomScene {
       worldWidth: WORLD_WIDTH,
       gravityY: PHYSICS.EARTH_GRAVITY,
       bgColor: '#78bfe6',
-      player: { x: 24, y: LEFT_FLOOR_Y - 12 }
+      player: { x: 26, y: FLOOR_Y - 12 }
     });
 
     this.drawParqueIndependenciaBackground();
 
-    // BAND 3: Park stone/grass paths flanking the 180 px pond
-    this.addSolidPlatform(0, LEFT_FLOOR_Y, POND_LEFT, VIRTUAL_HEIGHT - LEFT_FLOOR_Y, 0x4b6b46, 0x7ea863, 0xc7e5a8, false);
-    this.addSolidPlatform(POND_RIGHT, RIGHT_FLOOR_Y, WORLD_WIDTH - POND_RIGHT, VIRTUAL_HEIGHT - RIGHT_FLOOR_Y, 0x4b6b46, 0x7ea863, 0xc7e5a8, false);
+    // BAND 3: Flat sunlit grass & stone park walkway
+    this.addSolidPlatform(0, FLOOR_Y, WORLD_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y, 0x4b6b46, 0x7ea863, 0xc7e5a8, false);
 
-    // Stone pier edges + wooden pilings + shimmering pond water
-    const pond = this.add.graphics().setDepth(9);
-    pond.fillStyle(0x0c6b85, 0.9).fillRect(POND_LEFT, 152, POND_RIGHT - POND_LEFT, VIRTUAL_HEIGHT - 152);
-    pond.fillStyle(0x38bdf8, 0.35).fillRect(POND_LEFT, 152, POND_RIGHT - POND_LEFT, 5);
-    pond.fillStyle(0xbae6fd, 0.75).fillRect(POND_LEFT, 152, POND_RIGHT - POND_LEFT, 2);
-    // Subtle water reflections
-    pond.fillStyle(0x7dd3fc, 0.35);
-    for (const [rx, ry, rw] of [
-      [194, 160, 26],
-      [246, 166, 34],
-      [302, 159, 28],
-      [218, 172, 22]
-    ]) {
-      pond.fillRect(rx, ry, rw, 2);
+    // Subtle stone path strip underneath the 4 swings
+    const pathGfx = this.add.graphics().setDepth(9);
+    pathGfx.fillStyle(0x94a3b8, 0.35).fillRect(156, FLOOR_Y, 286, 6);
+    pathGfx.fillStyle(0x3a5436, 0.55);
+    for (let sx = 40; sx < WORLD_WIDTH; sx += 44) {
+      pathGfx.fillRect(sx, FLOOR_Y + 6, 1, VIRTUAL_HEIGHT - FLOOR_Y - 6);
     }
-    // Weathered stone retaining walls at pond borders
-    pond.fillStyle(0x334155, 1).fillRect(POND_LEFT - 6, LEFT_FLOOR_Y + 4, 6, VIRTUAL_HEIGHT - LEFT_FLOOR_Y - 4);
-    pond.fillStyle(0x334155, 1).fillRect(POND_RIGHT, RIGHT_FLOOR_Y + 4, 6, VIRTUAL_HEIGHT - RIGHT_FLOOR_Y - 4);
 
-    // Ornate iron park swing gantry spanning the 180 px lake
-    const frame = this.add.graphics().setDepth(11);
-    frame.lineStyle(4, 0x0f172a, 1);
-    frame.lineBetween(POND_LEFT - 18, LEFT_FLOOR_Y, PIVOT_X - 54, PIVOT_Y);
-    frame.lineBetween(POND_RIGHT + 14, RIGHT_FLOOR_Y, PIVOT_X + 54, PIVOT_Y);
-    frame.lineBetween(PIVOT_X - 56, PIVOT_Y, PIVOT_X + 56, PIVOT_Y);
-    frame.lineStyle(2, 0x64748b, 1);
-    frame.lineBetween(POND_LEFT - 18, LEFT_FLOOR_Y, PIVOT_X - 54, PIVOT_Y);
-    frame.lineBetween(POND_RIGHT + 14, RIGHT_FLOOR_Y, PIVOT_X + 54, PIVOT_Y);
-    frame.lineBetween(PIVOT_X - 56, PIVOT_Y, PIVOT_X + 56, PIVOT_Y);
-    frame.fillStyle(0xfacc15, 1).fillCircle(PIVOT_X, PIVOT_Y, 4);
+    // Common park swing set frame (single long top crossbar + angled A-frame side legs)
+    const frame = this.add.graphics().setDepth(10);
+    const frameLeft = 166;
+    const frameRight = 430;
+    frame.lineStyle(5, 0x0f172a, 1);
+    frame.lineBetween(frameLeft - 14, FLOOR_Y, frameLeft, BAR_Y);
+    frame.lineBetween(frameRight + 14, FLOOR_Y, frameRight, BAR_Y);
+    frame.lineBetween(frameLeft - 4, BAR_Y, frameRight + 4, BAR_Y);
+    frame.lineStyle(2.5, 0x94a3b8, 1);
+    frame.lineBetween(frameLeft - 14, FLOOR_Y, frameLeft, BAR_Y);
+    frame.lineBetween(frameRight + 14, FLOOR_Y, frameRight, BAR_Y);
+    frame.lineBetween(frameLeft - 4, BAR_Y, frameRight + 4, BAR_Y);
+    // Support strut in the middle for sturdy playground feel
+    frame.lineStyle(3, 0x0f172a, 0.9).lineBetween(298, FLOOR_Y, 298, BAR_Y);
+    frame.lineStyle(1.5, 0x64748b, 0.9).lineBetween(298, FLOOR_Y, 298, BAR_Y);
 
-    // Thematic Pulley & Chain Hook mounted on left gantry leg (replaces generic gray console!)
-    const pulley = this.add.graphics().setDepth(12);
-    pulley.fillStyle(0x0f172a, 1).fillRect(PULLEY_X - 5, LEFT_FLOOR_Y - 28, 10, 28);
-    pulley.fillStyle(0x475569, 1).fillRect(PULLEY_X - 3, LEFT_FLOOR_Y - 26, 6, 26);
-    // Brass pulley wheel + rope to top pivot
-    pulley.lineStyle(1.5, 0xd99b52, 0.9).lineBetween(PULLEY_X, LEFT_FLOOR_Y - 22, PIVOT_X - 10, PIVOT_Y + 2);
-    pulley.fillStyle(0x0f172a, 1).fillCircle(PULLEY_X, LEFT_FLOOR_Y - 22, 8);
-    pulley.fillStyle(0xd97706, 1).fillCircle(PULLEY_X, LEFT_FLOOR_Y - 22, 6);
-    pulley.fillStyle(0xfef08a, 1).fillCircle(PULLEY_X, LEFT_FLOOR_Y - 22, 2);
-    // Cleat / hook pins
-    pulley.fillStyle(0x94a3b8, 1).fillRect(PULLEY_X - 7, LEFT_FLOOR_Y - 10, 14, 3);
+    // Create the 4 simple park swings with raw L labels ONLY (zero spoilers!)
+    SWING_SPECS.forEach((spec, idx) => {
+      const label = overlay.createWorldLabel(spec.labelText, spec.x, FLOOR_Y + 13, 'crate');
+      const swing: SwingDef = {
+        id: idx,
+        ...spec,
+        label
+      };
+      label.setOnClick(() => this.onInteractSwing(idx));
+      this.add
+        .rectangle(spec.x, BAR_Y + spec.visualPx / 2 + 12, 46, Math.max(44, spec.visualPx + 28), 0x000000, 0)
+        .setDepth(27)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => this.onInteractSwing(idx));
+      this.swings.push(swing);
+    });
 
-    this.pulleyLabel = overlay.createWorldLabel('Polea: 2,25 m', PULLEY_X, LEFT_FLOOR_Y - 38, 'crate');
-    this.pulleyLabel.setOnClick(() => this.cycleChain());
-    this.add
-      .rectangle(PULLEY_X, LEFT_FLOOR_Y - 16, 36, 36, 0x000000, 0)
-      .setDepth(28)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.cycleChain());
+    // Dynamic graphics layers for swings & the swinging NPC
+    this.swingGfx = this.add.graphics().setDepth(14);
+    this.npcGfx = this.add.graphics().setDepth(16);
 
-    // Rideable swing platform (46x8 one-way platform)
-    this.prevSeatX = PIVOT_X;
-    this.prevSeatY = PIVOT_Y + CHAIN_OPTIONS[this.chainIdx].visualPx;
-    this.seatCollider = this.add.rectangle(this.prevSeatX, this.prevSeatY, 46, 8, 0x000000, 0).setDepth(14);
-    this.physics.add.existing(this.seatCollider, true);
-    this.seatBody = this.seatCollider.body as Phaser.Physics.Arcade.StaticBody;
-    this.seatBody.checkCollision.down = false;
-    this.seatBody.checkCollision.left = false;
-    this.seatBody.checkCollision.right = false;
-    this.seatBody.checkCollision.up = true;
-    this.physics.add.collider(this.player.sprite, this.seatCollider);
-
-    this.swingGfx = this.add.graphics().setDepth(16);
-    this.clockGfx = this.add.graphics().setDepth(14);
-
-    // 70 kg Pressure Plate on right terrace entrance (proves mass doesn't change pendulum period!)
-    this.plateSprite = this.add.image(PLATE_X, RIGHT_FLOOR_Y - 5, 'switch_off').setDepth(13);
-    this.addAnchoredLabel('Placa: 70 kg', PLATE_X, RIGHT_FLOOR_Y - 22, 'dim');
-    this.add
-      .rectangle(PLATE_X, RIGHT_FLOOR_Y - 14, 48, 34, 0x000000, 0)
-      .setDepth(28)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.interactPlate());
-
-    // 2 Strictly Neutral Identical Loadable Crates (35 kg and 70 kg — Golden Rule!)
-    const crateDefs: Array<{ id: '35' | '70'; label: string; massKg: number; x: number; yOff: number }> = [
-      { id: '35', label: '35 kg', massKg: 35, x: 56, yOff: -22 },
-      { id: '70', label: '70 kg', massKg: 70, x: 108, yOff: -22 }
+    // 2 STRICTLY NEUTRAL IDENTICAL BACKPACKS placed right next to spawn so the player tries them FIRST!
+    const packDefs: Array<{ id: 'light' | 'heavy'; label: string; massKg: number; x: number }> = [
+      { id: 'light', label: '2 kg', massKg: 2, x: 76 },
+      { id: 'heavy', label: '12 kg', massKg: 12, x: 124 }
     ];
-    for (const d of crateDefs) {
-      const homeY = LEFT_FLOOR_Y - CRATE_SIZE / 2;
-      const shadow = this.add.ellipse(d.x, LEFT_FLOOR_Y, 22, 4, 0x0f172a, 0.32).setDepth(15);
-      const sprite = this.add
-        .image(d.x, homeY, 'neutral_crate')
-        .setDepth(17)
-        .setInteractive({ useHandCursor: true });
-      const label = overlay.createWorldLabel(d.label, d.x, homeY + d.yOff, 'crate');
-      const crate: ParkCrate = {
+    for (const d of packDefs) {
+      const homeY = FLOOR_Y - 8;
+      const shadow = this.add.ellipse(d.x, FLOOR_Y, 16, 4, 0x0f172a, 0.3).setDepth(15);
+      const gfx = this.add.graphics().setDepth(17);
+      this.drawNeutralBackpack(gfx, 0, 0);
+      gfx.setPosition(d.x, homeY);
+      const label = overlay.createWorldLabel(d.label, d.x, FLOOR_Y - 26, 'crate');
+      const item: BackpackItem = {
         id: d.id,
         labelText: d.label,
         massKg: d.massKg,
         homeX: d.x,
         homeY,
         location: 'ground',
-        sprite,
+        gfx,
         shadow,
         label
       };
-      sprite.on('pointerdown', () => this.interactCrate(crate));
-      label.setOnClick(() => this.interactCrate(crate));
-      this.crates.push(crate);
+      label.setOnClick(() => this.onInteractBackpack(item));
+      this.add
+        .rectangle(d.x, homeY, 28, 28, 0x000000, 0)
+        .setDepth(28)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => this.onInteractBackpack(item));
+      this.backpacks.push(item);
     }
 
-    // Framed Park Exit Gate on far right (opens when BOTH Park Clock synced AND 70 kg plate pressed!)
-    this.add.image(GATE_X, RIGHT_FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
-    this.gateDoor = this.add.image(GATE_X, RIGHT_FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
+    // Framed Park Exit Gate on far right (opens after NPC completes 2 fast swings on L = 0,25 m!)
+    this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
+    this.gateDoor = this.add.image(GATE_X, FLOOR_Y - 21, 'exit_gate_door').setDepth(14);
     this.physics.add.existing(this.gateDoor, true);
     this.gateBody = this.gateDoor.body as Phaser.Physics.Arcade.StaticBody;
     this.physics.add.collider(this.player.sprite, this.gateDoor);
     this.gateLight = this.lighting.addLight({
       x: GATE_X,
-      y: RIGHT_FLOOR_Y - 49,
+      y: FLOOR_Y - 49,
       color: 0xef4444,
       radius: 26,
       alpha: 0.34
     });
-    this.addAnchoredLabel('SALIDA', 534, RIGHT_FLOOR_Y - 24, 'dim');
+    this.addAnchoredLabel('SALIDA', 530, FLOOR_Y - 24, 'dim');
 
     this.input.keyboard?.on('keydown-R', () => this.scene.restart());
+  }
+
+  private drawNeutralBackpack(g: Phaser.GameObjects.Graphics, cx: number, cy: number): void {
+    // Strictly identical pixel-art school backpack for both 2 kg and 12 kg (Golden Rule!)
+    g.clear();
+    g.fillStyle(0x0f172a, 1).fillRect(cx - 7, cy - 7, 14, 15);
+    g.fillStyle(0xd97706, 1).fillRect(cx - 6, cy - 6, 12, 13);
+    g.fillStyle(0xf59e0b, 1).fillRect(cx - 5, cy - 5, 10, 5);
+    // Front pocket & metal clasp
+    g.fillStyle(0xb45309, 1).fillRect(cx - 4, cy + 1, 8, 5);
+    g.fillStyle(0xfef08a, 1).fillRect(cx - 1, cy, 2, 2);
+    // Top handle loop
+    g.fillStyle(0x0f172a, 1).fillRect(cx - 3, cy - 9, 6, 2);
   }
 
   private drawParqueIndependenciaBackground(): void {
@@ -252,111 +223,136 @@ export class Room21PendulumScene extends BaseRoomScene {
       sky.fillRect(cx + 6, cy - 4, cw - 12, 5);
     }
 
-    // BAND 2: Lush Parque Independencia + Iconic El Rosedal pergola, rose bushes & vintage lamp posts
+    // BAND 2: Parque Independencia + El Rosedal pergola, rose bushes & vintage lamp posts
     const park = this.add.graphics().setDepth(2).setScrollFactor(0.45);
-    // Rolling park hills
-    park.fillStyle(0x4b8057, 0.85).fillEllipse(120, 140, 280, 52);
-    park.fillStyle(0x3f704c, 0.85).fillEllipse(370, 138, 320, 56);
-    // Canopy trees
+    park.fillStyle(0x4b8057, 0.85).fillEllipse(120, 142, 280, 52);
+    park.fillStyle(0x3f704c, 0.85).fillEllipse(370, 140, 320, 56);
     for (const tx of [28, 92, 204, 308, 412, 492]) {
-      park.fillStyle(0x366444, 0.92).fillCircle(tx, 94, 22);
-      park.fillStyle(0x4d875c, 0.92).fillCircle(tx + 12, 98, 17);
-      park.fillStyle(0x63a372, 0.92).fillCircle(tx - 10, 100, 14);
+      park.fillStyle(0x366444, 0.92).fillCircle(tx, 96, 22);
+      park.fillStyle(0x4d875c, 0.92).fillCircle(tx + 12, 100, 17);
+      park.fillStyle(0x63a372, 0.92).fillCircle(tx - 10, 102, 14);
     }
 
-    // El Rosedal white pergola with arched openings
-    const pergX = 104;
-    const pergW = 216;
-    park.fillStyle(0xf8fafc, 0.96).fillRect(pergX, 82, pergW, 6);
-    park.fillStyle(0xcbd5e1, 0.94).fillRect(pergX + 3, 88, pergW - 6, 3);
+    const pergX = 112;
+    const pergW = 224;
+    park.fillStyle(0xf8fafc, 0.96).fillRect(pergX, 84, pergW, 6);
+    park.fillStyle(0xcbd5e1, 0.94).fillRect(pergX + 3, 90, pergW - 6, 3);
     for (let px = pergX + 10; px < pergX + pergW; px += 28) {
-      park.fillStyle(0xf1f5f9, 0.96).fillRect(px, 88, 5, 44);
-      park.fillStyle(0x94a3b8, 0.85).fillRect(px + 3, 88, 2, 44);
+      park.fillStyle(0xf1f5f9, 0.96).fillRect(px, 90, 5, 44);
+      park.fillStyle(0x94a3b8, 0.85).fillRect(px + 3, 90, 2, 44);
     }
-    // Rose hedges in crimson, magenta & cream
-    park.fillStyle(0x285c39, 0.95).fillRect(pergX - 10, 118, pergW + 20, 16);
+    park.fillStyle(0x285c39, 0.95).fillRect(pergX - 10, 120, pergW + 20, 16);
     for (let rx = pergX - 4; rx < pergX + pergW + 4; rx += 10) {
-      park.fillStyle(0xe11d48, 1).fillRect(rx, 120 + (rx % 5), 3, 3);
-      park.fillStyle(0xfb7185, 1).fillRect(rx + 4, 124 - (rx % 4), 3, 3);
-      park.fillStyle(0xfef08a, 1).fillRect(rx + 2, 128, 2, 2);
+      park.fillStyle(0xe11d48, 1).fillRect(rx, 122 + (rx % 5), 3, 3);
+      park.fillStyle(0xfb7185, 1).fillRect(rx + 4, 126 - (rx % 4), 3, 3);
+      park.fillStyle(0xfef08a, 1).fillRect(rx + 2, 130, 2, 2);
     }
-    // Classic Parque Independencia iron lamp posts
-    for (const lx of [58, 344, 466]) {
-      park.fillStyle(0x1e293b, 0.9).fillRect(lx, 96, 2, 38);
-      park.fillStyle(0xfef08a, 0.95).fillRect(lx - 2, 92, 6, 5);
+    for (const lx of [58, 348, 468]) {
+      park.fillStyle(0x1e293b, 0.9).fillRect(lx, 98, 2, 38);
+      park.fillStyle(0xfef08a, 0.95).fillRect(lx - 2, 94, 6, 5);
     }
   }
 
-  private cycleChain(): void {
+  private onInteractBackpack(item: BackpackItem): void {
     if (this.roomDone) return;
-    this.chainIdx = (this.chainIdx + 1) % CHAIN_OPTIONS.length;
-    this.consecutiveHits = 0;
-    this.clockCharge = 0;
-    this.clockSynced = false;
+    if (this.heldPack === item) {
+      // Drop backpack on ground
+      item.location = 'ground';
+      item.gfx.setPosition(this.player.sprite.x, FLOOR_Y - 8);
+      this.heldPack = null;
+      sfx.drop();
+      return;
+    }
+    if (item.location === 'ground') {
+      if (this.heldPack) {
+        this.heldPack.location = 'ground';
+        this.heldPack.gfx.setPosition(this.heldPack.homeX, this.heldPack.homeY);
+      }
+      item.location = 'held';
+      this.heldPack = item;
+      sfx.pickup();
+      burstParticles(this, item.gfx.x, item.gfx.y, 0xfbbf24, 6, 14);
+    } else if (item.location === 'npc' && !this.heldPack) {
+      // Take backpack back off NPC
+      item.location = 'held';
+      this.npcPack = null;
+      this.heldPack = item;
+      sfx.pickup();
+    }
+  }
+
+  private giveHeldPackToNpc(): void {
+    if (!this.heldPack) return;
+    if (this.npcPack) {
+      // Return previous backpack cleanly to its starting spot
+      this.npcPack.location = 'ground';
+      this.npcPack.gfx.setPosition(this.npcPack.homeX, this.npcPack.homeY);
+    }
+    const p = this.heldPack;
+    p.location = 'npc';
+    this.npcPack = p;
+    this.heldPack = null;
+    this.packFlashTimer = 2.0;
     sfx.switchClick();
-    burstParticles(this, PULLEY_X, LEFT_FLOOR_Y - 22, 0x38bdf8, 8, 16);
+    burstParticles(this, this.npcWalkX, FLOOR_Y - 22, 0xfbbf24, 10, 18);
   }
 
-  private interactCrate(crate: ParkCrate): void {
+  private onInteractSwing(idx: number): void {
     if (this.roomDone) return;
-    if (this.heldCrate === crate) {
-      // Drop or place on pressure plate if near it
-      if (Math.abs(this.player.sprite.x - PLATE_X) < 34 && Math.abs(this.player.sprite.y - RIGHT_FLOOR_Y) < 22) {
-        this.placeHeldOnPlate();
+    // If holding a backpack, tapping the active swing hands it to the NPC!
+    if (this.heldPack) {
+      if (idx === this.activeSwingIdx) {
+        this.giveHeldPackToNpc();
       } else {
-        crate.location = 'ground';
-        const floorY = this.player.sprite.x >= POND_RIGHT ? RIGHT_FLOOR_Y : LEFT_FLOOR_Y;
-        if (this.player.sprite.x > POND_LEFT - 4 && this.player.sprite.x < POND_RIGHT + 4) {
-          // Dropped over pond -> splash and rescue back to left pier!
-          sfx.splash();
-          crate.sprite.setPosition(crate.homeX, crate.homeY);
-        } else {
-          crate.sprite.setPosition(this.player.sprite.x, floorY - CRATE_SIZE / 2);
-        }
-        this.heldCrate = null;
-        sfx.drop();
+        // Still allow switching swing and placing backpack onto NPC right after
+        this.activeSwingIdx = idx;
+        this.npcTargetIdx = idx;
+        this.npcState = 'walking';
+        this.targetCycleCount = 0;
+        this.giveHeldPackToNpc();
       }
       return;
     }
 
-    if (this.heldCrate) return;
-    if (crate.location === 'plate') {
-      this.plateCrate = null;
-      this.plateSprite.setTexture('switch_off');
+    if (idx === this.activeSwingIdx) {
+      return;
     }
-    crate.location = 'held';
-    this.heldCrate = crate;
-    sfx.pickup();
-  }
 
-  private placeHeldOnPlate(): void {
-    if (!this.heldCrate) return;
-    if (this.plateCrate) {
-      // Swap existing crate back to left pier
-      this.plateCrate.location = 'ground';
-      this.plateCrate.sprite.setPosition(this.plateCrate.homeX, this.plateCrate.homeY);
-    }
-    const c = this.heldCrate;
-    c.location = 'plate';
-    c.sprite.setPosition(PLATE_X, RIGHT_FLOOR_Y - 8 - CRATE_SIZE / 2);
-    this.plateCrate = c;
-    this.heldCrate = null;
+    // Move NPC cleanly over to the selected swing
+    this.npcTargetIdx = idx;
+    this.npcState = 'walking';
+    this.targetCycleCount = 0;
+    this.phaseRad = 0;
+    this.prevSin = 0;
     sfx.switchClick();
-    if (c.massKg === 70) {
-      this.plateSprite.setTexture('switch_on');
-      burstParticles(this, PLATE_X, RIGHT_FLOOR_Y - 10, 0x10b981, 14, 20);
-    } else {
-      this.plateSprite.setTexture('switch_off');
-      sfx.overload();
-    }
+    burstParticles(this, this.swings[idx].x, BAR_Y + this.swings[idx].visualPx, 0x38bdf8, 8, 16);
   }
 
-  private interactPlate(): void {
-    if (this.roomDone) return;
-    if (this.heldCrate) {
-      this.placeHeldOnPlate();
-    } else if (this.plateCrate) {
-      this.interactCrate(this.plateCrate);
+  private drawNpc(x: number, feetY: number, wearingPack: boolean, seated: boolean): void {
+    const g = this.npcGfx;
+    g.clear();
+    // Optional backpack behind NPC torso (same neutral design!)
+    if (wearingPack) {
+      g.fillStyle(0x0f172a, 1).fillRect(x - 10, feetY - (seated ? 16 : 16), 7, 10);
+      g.fillStyle(0xd97706, 1).fillRect(x - 9, feetY - (seated ? 15 : 15), 5, 8);
+    }
+    // Simple classmate sprite (green park hoodie to stand out cleanly from blue player!)
+    const topY = feetY - (seated ? 18 : 20);
+    // Head
+    g.fillStyle(0x0f172a, 1).fillRect(x - 5, topY, 10, 9);
+    g.fillStyle(0x475569, 1).fillRect(x - 4, topY + 1, 8, 3);
+    g.fillStyle(0xf3c6a5, 1).fillRect(x - 4, topY + 4, 8, 4);
+    g.fillStyle(0x0f172a, 1).fillRect(x + 1, topY + 5, 1, 1);
+    // Green hoodie body
+    g.fillStyle(0x0f172a, 1).fillRect(x - 5, topY + 9, 10, 7);
+    g.fillStyle(0x16a34a, 1).fillRect(x - 4, topY + 10, 8, 5);
+    // Legs
+    g.fillStyle(0x1e293b, 1);
+    if (seated) {
+      g.fillRect(x - 2, feetY - 3, 7, 3);
+    } else {
+      g.fillRect(x - 3, feetY - 4, 3, 4);
+      g.fillRect(x + 1, feetY - 4, 3, 4);
     }
   }
 
@@ -364,211 +360,195 @@ export class Room21PendulumScene extends BaseRoomScene {
     if (!this.handleCommonUpdate(time, delta)) return;
     const dt = Math.min(delta / 1000, 0.05);
     this.focusGfx.clear();
-
-    if (this.bellFlash > 0) this.bellFlash -= dt;
+    if (this.packFlashTimer > 0) this.packFlashTimer -= dt;
 
     const px = this.player.sprite.x;
     const py = this.player.sprite.y;
-    const nearPulley = Math.abs(px - PULLEY_X) < 28 && Math.abs(py - LEFT_FLOOR_Y) < 24;
-    const nearPlate = Math.abs(px - PLATE_X) < 34 && Math.abs(py - RIGHT_FLOOR_Y) < 24;
 
-    let focusedCrate: ParkCrate | null = null;
-    if (!this.heldCrate && !nearPulley) {
-      let bestD = 32;
-      for (const c of this.crates) {
-        const d = Phaser.Math.Distance.Between(px, py - 10, c.sprite.x, c.sprite.y);
+    // Determine single nearest interactable focus (backpack first if on ground, then swings!)
+    let focusedPack: BackpackItem | null = null;
+    if (!this.heldPack) {
+      let bestD = 30;
+      for (const b of this.backpacks) {
+        if (b.location !== 'ground') continue;
+        const d = Phaser.Math.Distance.Between(px, py - 10, b.gfx.x, b.gfx.y);
         if (d < bestD) {
           bestD = d;
-          focusedCrate = c;
+          focusedPack = b;
+        }
+      }
+    }
+
+    let focusedSwingIdx: number | null = null;
+    if (!focusedPack) {
+      let bestD = 34;
+      for (const s of this.swings) {
+        const d = Math.abs(px - s.x);
+        if (d < bestD && Math.abs(py - FLOOR_Y) < 40) {
+          bestD = d;
+          focusedSwingIdx = s.id;
         }
       }
     }
 
     if (this.player.input.consumeUsePressed()) {
-      if (this.heldCrate) {
-        if (nearPlate) this.placeHeldOnPlate();
-        else this.interactCrate(this.heldCrate);
-      } else if (nearPulley) {
-        this.cycleChain();
-      } else if (focusedCrate) {
-        this.interactCrate(focusedCrate);
-      }
-    }
-
-    // Pond rescue for player (and carried crate returns cleanly to left pier!)
-    if (this.player.sprite.y > VIRTUAL_HEIGHT - 6) {
-      sfx.splash();
-      this.player.sprite.setPosition(28, LEFT_FLOOR_Y - 12);
-      (this.player.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
-      if (this.heldCrate) {
-        this.heldCrate.location = 'ground';
-        this.heldCrate.sprite.setPosition(this.heldCrate.homeX, this.heldCrate.homeY);
-        this.heldCrate = null;
-      }
-    }
-
-    const opt = CHAIN_OPTIONS[this.chainIdx];
-    const omega = (Math.PI * 2) / opt.periodS;
-    this.phaseRad += omega * dt;
-    const theta = Math.sin(this.phaseRad) * opt.arcRad;
-
-    // Detect right-peak bell strike when chain reaches right bell!
-    if (opt.hitsBell && this.prevTheta < opt.arcRad * 0.94 && theta >= opt.arcRad * 0.94) {
-      this.bellFlash = 0.35;
-      if (this.clockCharge > 0) {
-        this.consecutiveHits++;
-        if (this.consecutiveHits >= 2 && !this.clockSynced) {
-          this.clockSynced = true;
-          sfx.switchClick();
-          burstParticles(this, CLOCK_X, RIGHT_FLOOR_Y - 38, 0x10b981, 16, 22);
+      if (this.heldPack) {
+        if (focusedSwingIdx !== null) {
+          this.onInteractSwing(focusedSwingIdx);
+        } else {
+          // Drop backpack neatly where standing
+          this.onInteractBackpack(this.heldPack);
         }
-      } else {
-        this.consecutiveHits = 1;
-      }
-      this.clockCharge = 1.0;
-      sfx.switchClick();
-      burstParticles(this, BELL_X, BELL_Y, 0xfacc15, 8, 16);
-    }
-    this.prevTheta = theta;
-
-    // Park Clock drains in 2.0 s (0.5 Hz -> small 0.08s grace so exact T=2.0s always catches next hit!)
-    if (!this.clockSynced && this.clockCharge > 0) {
-      this.clockCharge = Math.max(0, this.clockCharge - dt / 2.08);
-      if (this.clockCharge === 0) {
-        this.consecutiveHits = 0;
+      } else if (focusedPack) {
+        this.onInteractBackpack(focusedPack);
+      } else if (focusedSwingIdx !== null) {
+        this.onInteractSwing(focusedSwingIdx);
       }
     }
 
-    // Rideable swing platform position & FIXED foot-origin (sprite.y IS feet!)
-    const seatX = PIVOT_X + Math.sin(theta) * opt.visualPx;
-    const seatY = PIVOT_Y + Math.cos(theta) * opt.visualPx;
-    const dx = seatX - this.prevSeatX;
-    const dy = seatY - this.prevSeatY;
-    const pBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
-    const standingOnSeat =
-      pBody.blocked.down &&
-      Math.abs(this.player.sprite.x - this.prevSeatX) <= 26 &&
-      Math.abs(this.player.sprite.y - (this.prevSeatY - 4)) <= 10;
-
-    if (standingOnSeat) {
-      this.player.sprite.x += dx;
-      this.player.sprite.y += dy;
+    // Update NPC walking or swinging motion (period depends ONLY on chain length L, NEVER on backpack!)
+    const curSwing = this.swings[this.activeSwingIdx];
+    if (this.npcState === 'walking' && this.npcTargetIdx !== null) {
+      const targetSwing = this.swings[this.npcTargetIdx];
+      const diff = targetSwing.x - this.npcWalkX;
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), 130 * dt);
+      this.npcWalkX += step;
+      if (Math.abs(targetSwing.x - this.npcWalkX) < 2) {
+        this.activeSwingIdx = this.npcTargetIdx;
+        this.npcTargetIdx = null;
+        this.npcWalkX = targetSwing.x;
+        this.npcState = 'swinging';
+        this.phaseRad = 0;
+        this.prevSin = 0;
+      }
+    } else {
+      const omega = (Math.PI * 2) / curSwing.periodS;
+      this.phaseRad += omega * dt;
+      const sVal = Math.sin(this.phaseRad);
+      // Count completed full cycles on the target swing (L = 0,25 m -> T = 1,0 s, f = 1,00 Hz)
+      if (!this.gateOpen && this.activeSwingIdx === TARGET_SWING_IDX) {
+        if (this.prevSin < 0 && sVal >= 0) {
+          this.targetCycleCount++;
+          burstParticles(this, curSwing.x, BAR_Y + curSwing.visualPx, 0x34d399, 10, 18);
+          if (this.targetCycleCount >= 2) {
+            this.gateOpen = true;
+            sfx.switchClick();
+            this.shakeMicro(0.005, 110);
+            burstParticles(this, GATE_X, FLOOR_Y - 24, 0x10b981, 20, 24);
+            this.tweens.add({
+              targets: this.gateDoor,
+              scaleY: 0.12,
+              y: FLOOR_Y - 40,
+              duration: 400,
+              ease: 'Quad.easeOut'
+            });
+            this.gateBody.enable = false;
+            this.gateLight.setColor(0x10b981);
+            this.panCameraBriefly(GATE_X, 900);
+          }
+        }
+      }
+      this.prevSin = sVal;
     }
 
-    this.seatCollider.setPosition(seatX, seatY);
-    this.seatBody.updateFromGameObject();
-    this.prevSeatX = seatX;
-    this.prevSeatY = seatY;
-
-    // Draw swing chains + wooden seat + physical brass bell at BELL_X
+    // Draw all 4 swings + seated/walking NPC
     this.swingGfx.clear();
-    const chainCol = this.clockSynced ? 0x34d399 : 0xe2e8f0;
-    this.swingGfx.lineStyle(2.5, 0x0f172a, 0.95);
-    this.swingGfx.lineBetween(PIVOT_X - 10, PIVOT_Y, seatX - 15, seatY - 2);
-    this.swingGfx.lineBetween(PIVOT_X + 10, PIVOT_Y, seatX + 15, seatY - 2);
-    this.swingGfx.lineStyle(1.2, chainCol, 1);
-    this.swingGfx.lineBetween(PIVOT_X - 10, PIVOT_Y, seatX - 15, seatY - 2);
-    this.swingGfx.lineBetween(PIVOT_X + 10, PIVOT_Y, seatX + 15, seatY - 2);
-
-    this.swingGfx.fillStyle(0x0f172a, 1).fillRect(seatX - 23, seatY - 4, 46, 8);
-    this.swingGfx.fillStyle(this.clockSynced ? 0x10b981 : 0xd97706, 1).fillRect(seatX - 21, seatY - 3, 42, 6);
-    this.swingGfx.fillStyle(0xfef3c7, 0.85).fillRect(seatX - 20, seatY - 3, 40, 2);
-
-    // Physical brass bell striker mounted at right edge of swing arc
-    this.swingGfx.fillStyle(0x0f172a, 1).fillRect(BELL_X + 4, BELL_Y - 2, 24, 4);
-    this.swingGfx.fillStyle(0x64748b, 1).fillRect(BELL_X + 5, BELL_Y - 1, 22, 2);
-    this.swingGfx.fillStyle(0x0f172a, 1).fillCircle(BELL_X, BELL_Y, 7);
-    this.swingGfx.fillStyle(this.bellFlash > 0 ? 0xfef08a : 0xd97706, 1).fillCircle(BELL_X, BELL_Y, 5);
-
-    // Draw visible Park Clock tower at CLOCK_X with draining 2.0 s needle/bar!
-    this.clockGfx.clear();
-    const cy = RIGHT_FLOOR_Y - 42;
-    this.clockGfx.fillStyle(0x0f172a, 1).fillRect(CLOCK_X - 4, cy + 12, 8, RIGHT_FLOOR_Y - (cy + 12));
-    this.clockGfx.fillStyle(0x475569, 1).fillRect(CLOCK_X - 2, cy + 12, 4, RIGHT_FLOOR_Y - (cy + 12));
-    // Clock dial housing
-    this.clockGfx.fillStyle(0x0f172a, 1).fillCircle(CLOCK_X, cy, 16);
-    this.clockGfx.fillStyle(this.clockSynced ? 0x10b981 : 0xf8fafc, 1).fillCircle(CLOCK_X, cy, 13);
-    // Draining needle showing remaining 2.0 s window
-    const charge = this.clockSynced ? 1 : this.clockCharge;
-    const angle = -Math.PI / 2 + (1 - charge) * Math.PI * 2;
-    this.clockGfx.lineStyle(2, this.clockSynced ? 0x064e3b : 0xdc2626, 1);
-    this.clockGfx.lineBetween(CLOCK_X, cy, CLOCK_X + Math.cos(angle) * 10, cy + Math.sin(angle) * 10);
-    // Vertical 2.0s charge bar right below clock face
-    this.clockGfx.fillStyle(0x0f172a, 1).fillRect(CLOCK_X - 14, cy + 17, 28, 6);
-    this.clockGfx.fillStyle(this.clockSynced ? 0x10b981 : charge > 0 ? 0xf59e0b : 0x334155, 1);
-    this.clockGfx.fillRect(CLOCK_X - 13, cy + 18, Math.round(26 * charge), 4);
-
-    // Sync crates
     const cam = this.cameras.main;
-    for (const c of this.crates) {
-      if (c.location === 'held') {
-        const anchor = this.player.carryAnchor;
-        c.sprite.setPosition(anchor.x, anchor.y);
-        c.shadow.setVisible(false);
-        c.label.setWorldPos(c.sprite.x, c.sprite.y - 20, cam);
-        c.label.setVariant('active');
-        c.label.setFocused(false);
-      } else {
-        const isFoc = focusedCrate === c;
-        c.shadow.setVisible(true);
-        c.shadow.setPosition(c.sprite.x, c.sprite.y + CRATE_SIZE / 2);
-        c.label.setWorldPos(c.sprite.x, c.sprite.y - 22, cam);
-        c.label.setVariant(c.location === 'plate' && c.massKg === 70 ? 'ok' : isFoc ? 'active' : 'crate');
-        c.label.setFocused(isFoc);
-        if (isFoc) this.drawFocusBracket(c.sprite.x, c.sprite.y, CRATE_SIZE, CRATE_SIZE, 0x38bdf8);
+
+    for (const s of this.swings) {
+      const isNpcHere = this.npcState === 'swinging' && s.id === this.activeSwingIdx;
+      const theta = isNpcHere
+        ? Math.sin(this.phaseRad) * s.arcRad
+        : Math.sin(time * 0.0012 + s.id) * 0.04; // Subtle idle breeze on empty swings
+
+      const seatX = s.x + Math.sin(theta) * s.visualPx;
+      const seatY = BAR_Y + Math.cos(theta) * s.visualPx;
+
+      // Twin swing chains
+      const chainCol = isNpcHere && this.gateOpen && s.id === TARGET_SWING_IDX ? 0x34d399 : 0xe2e8f0;
+      this.swingGfx.lineStyle(2.5, 0x0f172a, 0.95);
+      this.swingGfx.lineBetween(s.x - 8, BAR_Y, seatX - 9, seatY);
+      this.swingGfx.lineBetween(s.x + 8, BAR_Y, seatX + 9, seatY);
+      this.swingGfx.lineStyle(1.2, chainCol, 1);
+      this.swingGfx.lineBetween(s.x - 8, BAR_Y, seatX - 9, seatY);
+      this.swingGfx.lineBetween(s.x + 8, BAR_Y, seatX + 9, seatY);
+
+      // Wooden seat
+      this.swingGfx.fillStyle(0x0f172a, 1).fillRect(seatX - 12, seatY - 2, 24, 5);
+      this.swingGfx.fillStyle(isNpcHere ? 0xd97706 : 0x78350f, 1).fillRect(seatX - 11, seatY - 1, 22, 3);
+
+      if (isNpcHere) {
+        this.drawNpc(seatX, seatY - 1, Boolean(this.npcPack), true);
+      }
+
+      // Sync raw L label right below/beside each swing seat (100% clear of top techBoard & bottom touch buttons!)
+      const isFoc = focusedSwingIdx === s.id;
+      const labelY = s.id === 3 ? BAR_Y + 62 : BAR_Y + s.visualPx + 14;
+      s.label.setWorldPos(s.x, labelY, cam);
+      s.label.setVariant(isFoc ? 'active' : isNpcHere ? 'vector' : 'crate');
+      s.label.setFocused(isFoc);
+      if (isFoc) {
+        this.drawFocusBracket(s.x, BAR_Y + s.visualPx, 28, 22, 0x38bdf8);
       }
     }
 
-    // Sync pulley label
-    this.pulleyLabel.setText(`Polea: ${opt.label}`);
-    this.pulleyLabel.setWorldPos(PULLEY_X, LEFT_FLOOR_Y - 38, cam);
-    this.pulleyLabel.setVariant(nearPulley ? 'active' : 'crate');
-    this.pulleyLabel.setFocused(nearPulley);
-    if (nearPulley) this.drawFocusBracket(PULLEY_X, LEFT_FLOOR_Y - 16, 28, 30, 0x38bdf8);
-
-    // Open gate only when BOTH clock is synced AND 70 kg crate sits on plate!
-    const plateOk = this.plateCrate?.massKg === 70;
-    this.drawCausalCable(
-      [
-        [CLOCK_X, RIGHT_FLOOR_Y + 4],
-        [GATE_X - 5, RIGHT_FLOOR_Y + 4],
-        [GATE_X - 5, RIGHT_FLOOR_Y - 2]
-      ],
-      this.clockSynced
-    );
-    this.drawCausalCable(
-      [
-        [PLATE_X, RIGHT_FLOOR_Y + 9],
-        [GATE_X + 5, RIGHT_FLOOR_Y + 9],
-        [GATE_X + 5, RIGHT_FLOOR_Y - 2]
-      ],
-      plateOk
-    );
-
-    if (this.clockSynced && plateOk && !this.gateOpen) {
-      this.gateOpen = true;
-      sfx.switchClick();
-      this.shakeMicro(0.005, 110);
-      burstParticles(this, GATE_X, RIGHT_FLOOR_Y - 24, 0x10b981, 20, 24);
-      this.tweens.add({
-        targets: this.gateDoor,
-        scaleY: 0.12,
-        y: RIGHT_FLOOR_Y - 40,
-        duration: 400,
-        ease: 'Quad.easeOut'
-      });
-      this.gateBody.enable = false;
-      this.gateLight.setColor(0x10b981);
+    if (this.npcState === 'walking') {
+      this.drawNpc(this.npcWalkX, FLOOR_Y, Boolean(this.npcPack), false);
     }
 
-    // ZERO-SPOILER TechBoard: only fixed environment data & raw player selection!
+    // Sync backpacks (ground or held by player; hidden on ground when worn by NPC)
+    for (const b of this.backpacks) {
+      if (b.location === 'npc') {
+        b.gfx.setVisible(false);
+        b.shadow.setVisible(false);
+        b.label.setVisible(false);
+      } else if (b.location === 'held') {
+        const anchor = this.player.carryAnchor;
+        b.gfx.setVisible(true);
+        b.gfx.setPosition(anchor.x, anchor.y + 4);
+        b.shadow.setVisible(false);
+        b.label.setVisible(true);
+        b.label.setWorldPos(anchor.x, anchor.y - 16, cam);
+        b.label.setVariant('active');
+        b.label.setFocused(false);
+      } else {
+        const isFoc = focusedPack === b;
+        b.gfx.setVisible(true);
+        b.shadow.setVisible(true);
+        b.shadow.setPosition(b.gfx.x, FLOOR_Y);
+        b.label.setVisible(true);
+        b.label.setWorldPos(b.gfx.x, FLOOR_Y - 26, cam);
+        b.label.setVariant(isFoc ? 'active' : 'crate');
+        b.label.setFocused(isFoc);
+        if (isFoc) this.drawFocusBracket(b.gfx.x, b.gfx.y, 18, 18, 0xfbbf24);
+      }
+    }
+
+    // Luminous causal cable from target swing post -> exit gate
+    this.drawCausalCable(
+      [
+        [430, FLOOR_Y + 4],
+        [GATE_X, FLOOR_Y + 4],
+        [GATE_X, FLOOR_Y - 2]
+      ],
+      this.gateOpen
+    );
+
+    // ZERO-SPOILER TechBoard: raw reference baseline + live measured values of current swing & backpack mass
+    const fmtT = curSwing.periodS.toFixed(1).replace('.', ',');
+    const fmtF = curSwing.freqHz.toFixed(2).replace('.', ',');
     this.hud.setTechBoard([
-      { text: 'Reloj del Parque: 0,5 Hz (descarga 2,0 s)', tone: this.clockSynced ? 'ok' : 'accent' },
-      { text: `Cadena: ${opt.label}`, tone: 'dim' },
-      { text: 'Placa andén: 70 kg', tone: plateOk ? 'ok' : 'dim' }
+      { text: 'Inicio: T = 2,0 s · f = 0,50 Hz', tone: 'dim' },
+      { text: `Actual: T = ${fmtT} s · f = ${fmtF} Hz`, tone: this.gateOpen ? 'ok' : 'accent' },
+      {
+        text: this.npcPack
+          ? `Mochila NPC: ${this.npcPack.massKg} kg`
+          : 'Mochila NPC: ninguna',
+        tone: this.packFlashTimer > 0 ? 'vector' : 'dim'
+      }
     ]);
 
-    if (!this.roomDone && this.gateOpen && px >= 514) {
+    if (!this.roomDone && this.gateOpen && px >= 508) {
       this.finishRoom();
     }
   }

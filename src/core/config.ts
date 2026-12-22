@@ -117,18 +117,18 @@ export const UNIT2_ROOMS: RoomMeta[] = [
     unit: 2,
     sceneKey: SCENE_KEYS.ROOM_2_1,
     shortTitle: 'Sala 2.1',
-    title: 'Las Hamacas y el Reloj del Parque',
+    title: 'Las 4 Hamacas del Parque',
     topic: 'Péndulo, Período (T), Frecuencia (f) e Isocronismo',
     radioIntro:
-      '«El Reloj del Parque se descarga en 2,0 s (0,5 Hz). Ajustá el largo de la cadena para golpear la campana a ritmo y cruzá con la caja de 70 kg.»',
+      '«Tu compañero se está hamacando en la hamaca de 1,00 m. Cambialo de hamaca para que se hamacque el doble de rápido (T a la mitad, f al doble) y abrir la salida.»',
     bookletSection: 'Unidad 2 · Vibraciones, Péndulo, Período y Frecuencia',
     bookletHint:
-      'Repasá el isocronismo del péndulo (la masa NO cambia el período) y la relación inversa f = 1/T.',
-    lawTitle: 'La masa no apura la hamaca: manda el largo de la cadena',
+      'Repasá el isocronismo del péndulo (la masa NO cambia el período) y que reducir el largo a la mitad NO duplica la frecuencia.',
+    lawTitle: 'La masa no cambia el ritmo: para ir al doble de rápido necesitás 1/4 de largo',
     lawText:
-      'Incluso llevando la caja de 70 kg arriba de la hamaca, el tiempo de cada vaivén no cambió ni un segundo. Para sostener el reloj de 0,5 Hz necesitabas un período de T = 2 s, que solo se logra eligiendo la cadena de 1,00 m.',
+      'Aunque le diste la mochila más pesada o la más liviana, el ritmo de la hamaca no cambió ni un poco (isocronismo). Y para duplicar la frecuencia (de 0,50 Hz a 1,00 Hz, bajando el período de 2 s a 1 s) no alcanzó con la mitad de la cadena: hizo falta acortarla a 1/4 (de 1,00 m a 0,25 m).',
     lawTakeaway:
-      'En un péndulo simple el período T depende únicamente del largo de la cadena, nunca de la masa. Y frecuencia y período son inversos: f = 1/T.',
+      'En una hamaca o péndulo la masa no altera el período T, y frecuencia y período son inversos: f = 1/T. Para ir el doble de rápido hace falta un cuarto del largo.',
     nextRoom: '2.2'
   },
   {
