@@ -1,7 +1,9 @@
+import { isStandalonePwa } from './pwa';
+
 /**
  * Best-effort mobile fullscreen + landscape orientation lock.
- * Browsers require a user gesture to enter fullscreen or lock orientation,
- * so we trigger it both from the first mobile tap and from the rotate prompt button.
+ * In installed standalone PWA mode, skips requestFullscreen() so Android never
+ * displays the native fullscreen exit toast (only locks landscape orientation).
  */
 function isTouchMobile(): boolean {
   if (typeof window === 'undefined') return false;
@@ -12,23 +14,26 @@ function isTouchMobile(): boolean {
   );
 }
 
-export async function enterLandscapeFullscreen(): Promise<void> {
+export async function enterLandscapeFullscreen(forceFullscreen = false): Promise<void> {
   const docEl = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
   };
 
-  try {
-    if (!document.fullscreenElement) {
-      if (typeof docEl.requestFullscreen === 'function') {
-        await docEl.requestFullscreen({ navigationUI: 'hide' }).catch(() =>
-          docEl.requestFullscreen()
-        );
-      } else if (typeof docEl.webkitRequestFullscreen === 'function') {
-        await docEl.webkitRequestFullscreen();
+  // In standalone PWA mode, skip requestFullscreen() unless explicitly requested
+  if (forceFullscreen || !isStandalonePwa()) {
+    try {
+      if (!document.fullscreenElement) {
+        if (typeof docEl.requestFullscreen === 'function') {
+          await docEl.requestFullscreen({ navigationUI: 'hide' }).catch(() =>
+            docEl.requestFullscreen()
+          );
+        } else if (typeof docEl.webkitRequestFullscreen === 'function') {
+          await docEl.webkitRequestFullscreen();
+        }
       }
+    } catch {
+      // Fullscreen can be unavailable or blocked (e.g. iOS Safari in-tab).
     }
-  } catch {
-    // Fullscreen can be unavailable or blocked (e.g. iOS Safari in-tab).
   }
 
   try {

@@ -9,6 +9,7 @@ import {
 } from '../core/config';
 import { sfx } from '../core/audio';
 import { progress } from '../core/progress';
+import { canInstallPwa, promptInstallPwa, subscribePwaInstall } from '../core/pwa';
 import type { InputController } from '../core/input';
 
 export type LabelVariant = 'crate' | 'active' | 'accent' | 'vector' | 'ok' | 'warn' | 'dim';
@@ -176,11 +177,27 @@ class OverlayManager {
         <span class="badge-title">EXCURSIÓN FÍSICA · 2° SFA · Colectivo Línea K</span>
       </div>
       <div class="hud-actions">
+        <button class="hud-btn mint" id="btn-install-pwa" type="button" title="Instalar como App (sin barra del navegador)" hidden>📲 Instalar</button>
         <button class="hud-btn" id="btn-fs-hub" type="button" title="Pantalla completa">⛶</button>
         <button class="hud-btn" id="btn-mute-hub" type="button" title="Audio"></button>
       </div>
     `;
     this.topSlot.appendChild(bar);
+    const installBtn = bar.querySelector('#btn-install-pwa') as HTMLButtonElement;
+    const syncInstallBtn = () => {
+      installBtn.hidden = !canInstallPwa();
+    };
+    syncInstallBtn();
+    const unsubInstall = subscribePwaInstall(syncInstallBtn);
+    installBtn.addEventListener('click', () => {
+      sfx.unlock();
+      sfx.switchClick();
+      void promptInstallPwa();
+    });
+    // Clean up listener if Hub is cleared
+    const origClear = this.topSlot;
+    void origClear;
+    void unsubInstall;
     this.wireMuteButton(bar.querySelector('#btn-mute-hub') as HTMLButtonElement);
     this.wireFullscreenButton(bar.querySelector('#btn-fs-hub') as HTMLButtonElement);
 
