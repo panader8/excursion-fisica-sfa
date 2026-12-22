@@ -1380,14 +1380,101 @@ body {
   transform: scale(0.96);
 }
 
+/* Portrait mobile: Game-Boy vertical layout (game screen frame = 50dvh, controls in lower half) */
 @media (orientation: portrait) and (max-width: 900px) {
   #rotate-overlay {
-    display: flex;
+    display: none !important;
   }
 
   #app {
-    visibility: hidden;
-    pointer-events: none;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+  }
+
+  #hud-top-slot {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    flex: 0 0 auto;
+    padding: max(8px, env(safe-area-inset-top)) 8px 6px;
+    background: #0b1324;
+    border-bottom: 2px solid #070b16;
+  }
+
+  #stage-frame {
+    width: 100vw;
+    height: 50dvh;
+    flex: 0 0 50dvh;
+    background: #070d1c;
+    border-bottom: 3px solid #070b16;
+    box-shadow: inset 0 -4px 16px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #stage {
+    width: 100vw;
+    height: min(50dvh, calc(100vw * 9 / 16));
+    max-height: 50dvh;
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  #deck-slot {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 14px 14px max(16px, env(safe-area-inset-bottom));
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(180deg, #101b36 0%, #091021 100%);
+  }
+
+  .touch-controls {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dpad-btn {
+    width: 78px;
+    height: 76px;
+    font-size: 28px;
+  }
+
+  .ab-btn {
+    width: 78px;
+    height: 78px;
+  }
+
+  .hud-bar {
+    flex-wrap: wrap;
+  }
+
+  .hud-badge {
+    max-width: 100%;
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .tech-board {
+    max-width: 100%;
+    padding: 4px 8px;
+    gap: 4px 6px;
+  }
+
+  .tech-chip {
+    padding: 2px 7px;
+    font-size: 11.5px;
   }
 }
 

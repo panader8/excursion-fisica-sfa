@@ -36,16 +36,7 @@ export async function enterLandscapeFullscreen(forceFullscreen = false): Promise
     }
   }
 
-  try {
-    const orient = screen.orientation as ScreenOrientation & {
-      lock?: (orientation: 'landscape') => Promise<void>;
-    };
-    if (orient && typeof orient.lock === 'function') {
-      await orient.lock('landscape');
-    }
-  } catch {
-    // Orientation lock is not supported on all browsers (e.g. iOS Safari).
-  }
+  // Orientation lock disabled temporarily while testing vertical (portrait) handheld layout.
 }
 
 export function initMobileLandscapeBehavior(): void {
@@ -57,13 +48,4 @@ export function initMobileLandscapeBehavior(): void {
   }
 
   if (!isTouchMobile()) return;
-
-  // Automatically request fullscreen + landscape on the player's first tap
-  const onFirstGesture = () => {
-    window.removeEventListener('touchend', onFirstGesture);
-    window.removeEventListener('click', onFirstGesture);
-    void enterLandscapeFullscreen();
-  };
-  window.addEventListener('touchend', onFirstGesture, { passive: true });
-  window.addEventListener('click', onFirstGesture, { passive: true });
 }
