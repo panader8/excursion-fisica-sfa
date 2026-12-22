@@ -37,9 +37,6 @@ export class Room12VectorsScene extends BaseRoomScene {
   private cartTopBody!: Phaser.Physics.Arcade.StaticBody;
   private vecGfx!: Phaser.GameObjects.Graphics;
 
-  private frLabel!: WorldLabelHandle;
-  private phase1Label!: WorldLabelHandle;
-  private phase2Label!: WorldLabelHandle;
   private upperSwitch!: Phaser.GameObjects.Image;
   private sensorSprite!: Phaser.GameObjects.Image;
   private gateDoor!: Phaser.GameObjects.Image;
@@ -88,9 +85,8 @@ export class Room12VectorsScene extends BaseRoomScene {
     this.add.rectangle(242, RAIL_Y + 3, 356, 4, 0x475569).setDepth(7);
     this.add.rectangle(242, RAIL_Y + 1, 356, 1, 0xf8fafc).setDepth(7);
 
-    // Fixed left electric winch motor pulling LEFT with 200 N (label cleanly above motor, never over student!)
+    // Fixed left electric winch motor pulling LEFT with 200 N (readout moved to top Tech Board)
     this.add.image(44, RAIL_Y - 4, 'winch_motor').setDepth(11);
-    this.addAnchoredLabel('Motor: ← 200 N', 48, RAIL_Y - 28, 'warn');
 
     // Wheeled moving carriage on rail + rideable one-way top collider
     this.cartSprite = this.add.image(this.cartX, RAIL_Y - 3, 'rail_carriage').setDepth(12);
@@ -112,7 +108,6 @@ export class Room12VectorsScene extends BaseRoomScene {
       radius: 26,
       alpha: 0.34
     });
-    this.phase1Label = this.addAnchoredLabel('Fase 1: equilibrio (0 N)', 270, 54, 'accent');
 
     // Spring-loaded Force Impact Sensor on right end of rail (requires exact FR = 100 N →)
     this.sensorSprite = this.add.image(SENSOR_X, RAIL_Y - 3, 'sensor_idle').setDepth(12);
@@ -123,7 +118,6 @@ export class Room12VectorsScene extends BaseRoomScene {
       radius: 28,
       alpha: 0.36
     });
-    this.phase2Label = this.addAnchoredLabel('Fase 2: 100 N →', 416, 62, 'accent');
 
     // Framed Industrial Exit Gate on right main floor
     this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
@@ -140,8 +134,7 @@ export class Room12VectorsScene extends BaseRoomScene {
     });
     this.addAnchoredLabel('SALIDA', 494, FLOOR_Y - 24, 'dim');
 
-    // Dynamic resultant readout & luminous scaled vector arrows
-    this.frLabel = overlay.createWorldLabel('FR = 200 N ←', this.cartX, RAIL_Y - 34, 'vector');
+    // Luminous scaled vector arrows (numerical readouts live cleanly in top Tech Board)
     this.vecGfx = this.add.graphics().setDepth(26);
 
     // BAND 4: 3 STRICTLY NEUTRAL IDENTICAL 26x16 CAPSULES (prefix trap: 0,18 kN = 180 N)
@@ -328,21 +321,14 @@ export class Room12VectorsScene extends BaseRoomScene {
 
     // Sync capsules & single-target focus bracket
     let slot = 0;
-    const attachedCount = this.capsules.filter((cap) => cap.attached).length;
     for (const c of this.capsules) {
       if (c.attached) {
         c.sprite.setPosition(this.cartX - 18 + slot * 18, RAIL_Y + 2);
         c.shadow.setVisible(false);
-        // Spread attached labels horizontally so they never stack over the student below!
-        const spreadX =
-          attachedCount === 1
-            ? this.cartX
-            : this.cartX + (slot - (attachedCount - 1) / 2) * 44;
-        c.label.setWorldPos(spreadX, RAIL_Y + 17, cam);
-        c.label.setVariant('active');
-        const isFocusedAttached = focusedCapsule === c;
-        c.label.setFocused(isFocusedAttached);
-        if (isFocusedAttached) {
+        // Option C: hide hanging labels under carriage so the student's head is 100% clear!
+        c.label.setVisible(false);
+        c.label.setFocused(false);
+        if (focusedCapsule === c) {
           this.drawFocusBracket(c.sprite.x, c.sprite.y, 26, 16, 0xfbbf24);
         }
         slot++;
@@ -354,6 +340,7 @@ export class Room12VectorsScene extends BaseRoomScene {
         if (isFocused) {
           this.drawFocusBracket(c.homeX, c.homeY, 26, 16, 0x38bdf8);
         }
+        c.label.setVisible(true);
         c.label.setWorldPos(c.homeX, c.homeY - 19, cam);
         c.label.setVariant(isFocused ? 'active' : 'crate');
         c.label.setFocused(isFocused);
@@ -398,24 +385,6 @@ export class Room12VectorsScene extends BaseRoomScene {
       this.drawScaledArrow(this.cartX, resY, clampedLen, resColor, 3);
     }
 
-    const frText =
-      netN === 0
-        ? 'FR = 0 N (equilibrio)'
-        : netN > 0
-          ? `FR = ${netN} N →`
-          : `FR = ${Math.abs(netN)} N ←`;
-    this.frLabel.setText(frText);
-    // Keep FR readout cleanly above balcony when centered, and above carriage otherwise
-    const frY = Math.abs(this.cartX - 270) < 56 ? 38 : RAIL_Y - 36;
-    this.frLabel.setWorldPos(this.cartX, frY, cam);
-    this.frLabel.setVariant(
-      isOverload || this.overloadFlashTimer > 0
-        ? 'warn'
-        : netN === 0 || (this.phase1Done && netN === 100)
-          ? 'ok'
-          : 'vector'
-    );
-
     const onUpperSwitch =
       Math.abs(this.player.sprite.x - this.upperSwitch.x) < 22 &&
       Math.abs(this.player.sprite.y - BALCONY_Y) < 16;
@@ -423,8 +392,6 @@ export class Room12VectorsScene extends BaseRoomScene {
       this.phase1Done = true;
       this.upperSwitch.setTexture('switch_on');
       this.phase1Light.setColor(0x10b981);
-      this.phase1Label.setText('✓ Fase 1 OK (FR = 0 N)');
-      this.phase1Label.setVariant('ok');
       sfx.switchClick();
       this.shakeMicro(0.004, 90);
       burstParticles(this, 270, BALCONY_Y - 6, 0x10b981, 16, 22);
@@ -434,13 +401,9 @@ export class Room12VectorsScene extends BaseRoomScene {
       if (this.overloadFlashTimer > 0) {
         this.sensorSprite.setTexture('sensor_warn');
         this.phase2Light.setColor(0xef4444);
-        this.phase2Label.setText(`¡Sobrecarga! ${netN} N > 100 N`);
-        this.phase2Label.setVariant('warn');
       } else {
         this.sensorSprite.setTexture('sensor_idle');
         this.phase2Light.setColor(0xef4444);
-        this.phase2Label.setText('Fase 2: 100 N →');
-        this.phase2Label.setVariant('accent');
       }
     }
 
@@ -448,8 +411,6 @@ export class Room12VectorsScene extends BaseRoomScene {
       this.phase2Done = true;
       this.sensorSprite.setTexture('sensor_ok');
       this.phase2Light.setColor(0x10b981);
-      this.phase2Label.setText('✓ Fase 2 OK (100 N →)');
-      this.phase2Label.setVariant('ok');
       sfx.switchClick();
       this.shakeMicro(0.006, 120);
       burstParticles(this, SENSOR_X, RAIL_Y - 3, 0x10b981, 18, 24);
@@ -468,6 +429,41 @@ export class Room12VectorsScene extends BaseRoomScene {
         this.gateLight.setColor(0x10b981);
       }
     }
+
+    // Unified Technical Instrument Board (Option C) — clean, large readouts out of playfield!
+    const attachedList = this.capsules.filter((c) => c.attached).map((c) => `${c.forceN} N`);
+    const frText =
+      netN === 0
+        ? 'FR = 0 N (equilibrio) ✓'
+        : netN > 0
+          ? `FR = ${netN} N →${this.phase1Done && netN === 100 ? ' ✓' : ''}`
+          : `FR = ${Math.abs(netN)} N ←`;
+    const frTone =
+      isOverload || this.overloadFlashTimer > 0
+        ? 'warn'
+        : netN === 0 || (this.phase1Done && netN === 100)
+          ? 'ok'
+          : 'vector';
+    this.hud.setTechBoard([
+      { text: 'Motor: ← 200 N', tone: 'warn' },
+      {
+        text: attachedList.length > 0 ? `Carro: ${attachedList.join(' + ')} →` : 'Carro: 0 N',
+        tone: attachedList.length > 0 ? 'accent' : 'dim'
+      },
+      { text: frText, tone: frTone },
+      {
+        text: this.phase1Done ? 'Fase 1: 0 N ✓' : '○ Fase 1: 0 N',
+        tone: this.phase1Done ? 'ok' : 'accent'
+      },
+      {
+        text: this.phase2Done
+          ? 'Fase 2: 100 N → ✓'
+          : this.overloadFlashTimer > 0
+            ? `¡Sobrecarga! ${netN} N > 100 N`
+            : '○ Fase 2: 100 N →',
+        tone: this.phase2Done ? 'ok' : this.overloadFlashTimer > 0 ? 'warn' : 'accent'
+      }
+    ]);
 
     if (!this.roomDone && this.gateOpen && this.player.sprite.x >= 476) {
       this.finishRoom();

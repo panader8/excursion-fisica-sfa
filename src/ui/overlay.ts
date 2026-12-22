@@ -12,6 +12,12 @@ import { progress } from '../core/progress';
 import type { InputController } from '../core/input';
 
 export type LabelVariant = 'crate' | 'active' | 'accent' | 'vector' | 'ok' | 'warn' | 'dim';
+export type TechBoardTone = 'accent' | 'ok' | 'warn' | 'vector' | 'dim';
+
+export interface TechBoardItem {
+  text: string;
+  tone?: TechBoardTone;
+}
 
 export interface WorldLabelHandle {
   el: HTMLDivElement;
@@ -30,6 +36,7 @@ export interface WorldLabelHandle {
 export interface RoomHudHandle {
   showRadio: (text: string) => void;
   dismissRadio: () => void;
+  setTechBoard: (items: TechBoardItem[]) => void;
   showComplete: (onNext?: () => void, onRetry?: () => void) => void;
 }
 
@@ -254,6 +261,32 @@ class OverlayManager {
     `;
     this.topSlot.appendChild(bar);
 
+    // Unified Technical Instrument Board (Option C — big, crisp readouts cleanly out of playfield)
+    const techBoard = document.createElement('div');
+    techBoard.className = 'tech-board';
+    techBoard.hidden = true;
+    this.topSlot.appendChild(techBoard);
+
+    let lastTechSig = '';
+    const setTechBoard = (items: TechBoardItem[]) => {
+      const sig = items.map((i) => `${i.tone ?? 'accent'}:${i.text}`).join('|');
+      if (sig === lastTechSig) return;
+      lastTechSig = sig;
+      if (items.length === 0) {
+        techBoard.hidden = true;
+        techBoard.innerHTML = '';
+        return;
+      }
+      techBoard.hidden = false;
+      techBoard.innerHTML = '';
+      for (const item of items) {
+        const chip = document.createElement('span');
+        chip.className = `tech-chip ${item.tone ?? 'accent'}`;
+        chip.textContent = item.text;
+        techBoard.appendChild(chip);
+      }
+    };
+
     this.wireMuteButton(bar.querySelector('#btn-mute') as HTMLButtonElement);
     this.wireFullscreenButton(bar.querySelector('#btn-fs') as HTMLButtonElement);
     (bar.querySelector('#btn-reset') as HTMLButtonElement).addEventListener('click', () => {
@@ -373,7 +406,7 @@ class OverlayManager {
       this.modalSlot.appendChild(bd);
     };
 
-    return { showRadio, dismissRadio, showComplete };
+    return { showRadio, dismissRadio, setTechBoard, showComplete };
   }
 
   private openBookletModal(room: RoomMeta): void {

@@ -149,7 +149,10 @@ export class Room11DensityScene extends BaseRoomScene {
     });
 
     this.addAnchoredLabel('SALIDA', 476, DOCK_Y - 24, 'dim');
-    this.addAnchoredLabel('Agua dulce · ρ = 1,0 g/cm³', SWITCH_X, 54, 'accent');
+    this.hud.setTechBoard([
+      { text: 'Agua dulce · ρ = 1,0 g/cm³', tone: 'accent' },
+      { text: 'Compuerta: Cerrada (activar fondo)', tone: 'dim' }
+    ]);
 
     // Dock Retrieval Winch (zero-softlock recovery)
     this.winchSprite = this.add
@@ -525,6 +528,17 @@ export class Room11DensityScene extends BaseRoomScene {
     this.winchLabel.setWorldPos(WINCH_X + 6, DOCK_Y - 46, cam);
     this.winchLabel.setVariant(winchFocused ? 'active' : 'dim');
     this.winchLabel.setFocused(winchFocused);
+
+    // Unified Technical Board update (Option C)
+    this.hud.setTechBoard([
+      { text: 'Agua dulce · ρ = 1,0 g/cm³', tone: 'accent' },
+      {
+        text: this.submergedSwitchPressed
+          ? 'Compuerta: Abierta ✓'
+          : 'Compuerta: Cerrada (activar fondo)',
+        tone: this.submergedSwitchPressed ? 'ok' : 'dim'
+      }
+    ]);
 
     // Luminous causal conduit cable from submerged switch -> right canal wall -> exit gate
     this.drawCausalCable(

@@ -35,8 +35,6 @@ export class Room13MoonScene extends BaseRoomScene {
 
   private beamGfx!: Phaser.GameObjects.Graphics;
   private springGfx!: Phaser.GameObjects.Graphics;
-  private balanceLabel!: WorldLabelHandle;
-  private dynoLabel!: WorldLabelHandle;
   private balanceLight!: DynamicLightHandle;
   private dynoLight!: DynamicLightHandle;
 
@@ -106,7 +104,6 @@ export class Room13MoonScene extends BaseRoomScene {
       radius: 30,
       alpha: 0.34
     });
-    this.balanceLabel = this.addAnchoredLabel('Balanza: 50 kg vs 0 kg', BALANCE_X, 74, 'accent');
 
     const balZone = this.add
       .rectangle(BALANCE_X + 28, BALANCE_Y + 2, 52, 48, 0x000000, 0)
@@ -142,16 +139,12 @@ export class Room13MoonScene extends BaseRoomScene {
       radius: 32,
       alpha: 0.34
     });
-    this.dynoLabel = this.addAnchoredLabel('Dinamómetro: 0 N / 80 N', DYNO_X - 10, DYNO_TOP_Y - 19, 'accent');
 
     const dynoZone = this.add
       .rectangle(DYNO_X, DYNO_TOP_Y + 42, 52, 72, 0x000000, 0)
       .setDepth(28)
       .setInteractive({ useHandCursor: true });
     dynoZone.on('pointerdown', () => this.interactDynamometer());
-
-    // Lunar gravity reference badge
-    this.addAnchoredLabel('La Luna · g = 1,6 m/s² (1/6 gTierra)', 114, 34, 'dim');
 
     // Framed Exit Gate + Rosario "K" Lunar Bus Stop + Línea K waiting on the Moon!
     this.add.image(GATE_X, FLOOR_Y - 27, 'exit_gate_frame').setDepth(15);
@@ -440,10 +433,6 @@ export class Room13MoonScene extends BaseRoomScene {
     this.wasBalanceOk = balanceOk;
 
     this.balanceLight.setColor(balanceOk ? 0x10b981 : 0xef4444);
-    this.balanceLabel.setText(
-      balanceOk ? '✓ Balanza: 50 kg = 50 kg' : `Balanza: 50 kg vs ${rightMass} kg`
-    );
-    this.balanceLabel.setVariant(balanceOk ? 'ok' : 'accent');
 
     // Dynamometer physics with always-visible resting spring coils + curved steel J-hook + damped bounce!
     const dynoWeightN = this.dynoCrate ? this.dynoCrate.massKg * PHYSICS.G_MOON_SI : 0;
@@ -499,10 +488,19 @@ export class Room13MoonScene extends BaseRoomScene {
     const formattedN = Number.isInteger(dynoWeightN)
       ? `${dynoWeightN}`
       : dynoWeightN.toFixed(1).replace('.', ',');
-    this.dynoLabel.setText(
-      dynoOk ? '✓ Dinamómetro: 80 N' : `Dinamómetro: ${formattedN} N / 80 N`
-    );
-    this.dynoLabel.setVariant(dynoOk ? 'ok' : dynoWeightN > 0 ? 'warn' : 'accent');
+
+    // Unified Technical Instrument Board (Option C) — clean, large readouts out of lunar sky!
+    this.hud.setTechBoard([
+      { text: 'Luna · g = 1,6 m/s² (1/6 gTierra)', tone: 'dim' },
+      {
+        text: balanceOk ? 'Balanza: 50 kg = 50 kg ✓' : `Balanza: 50 kg vs ${rightMass} kg`,
+        tone: balanceOk ? 'ok' : 'accent'
+      },
+      {
+        text: dynoOk ? 'Dinamómetro: 80 N ✓' : `Dinamómetro: ${formattedN} N / 80 N`,
+        tone: dynoOk ? 'ok' : dynoWeightN > 0 ? 'warn' : 'accent'
+      }
+    ]);
 
     // Luminous causal cables routed cleanly along gantry & lunar floor (NEVER crossing the Earth!)
     this.drawCausalCable(
